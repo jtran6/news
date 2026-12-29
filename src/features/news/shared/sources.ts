@@ -19,3 +19,8 @@ export const SOURCES = [
 
 export type Source = (typeof SOURCES)[number];
 export type SourceId = Source['id'];
+
+/** Looks a stored source id up for its display name and topic. */
+export function sourceById(id: string): Source | undefined {
+  return SOURCES.find((source) => source.id === id);
+}
