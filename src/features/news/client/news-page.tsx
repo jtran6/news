@@ -1,11 +1,17 @@
-import { useInterval, useQuery } from '../../../framework/client/hooks.ts';
+import { useState } from 'react';
+import { useInterval, useQuery, useWindowEvent } from '../../../framework/client/hooks.ts';
 import { news } from '../feature.ts';
+import { parseFilters, parseSourceFilter, serializeFilters, sourcesForTopic, TOPIC_FILTERS, type HeadlineFilters } from '../shared/filters.ts';
 import { formatAge } from '../shared/headlines.ts';
 import { SOURCES, sourceById } from '../shared/sources.ts';
 
 export function NewsPage() {
+  const [filters, setFilters] = useState<HeadlineFilters>(() => parseFilters(window.location.search));
+  useWindowEvent('popstate', () => {
+    setFilters(parseFilters(window.location.search));
+  });
   const summary = useQuery(news.api.summary, {});
-  const headlines = useQuery(news.api.headlines, {});
+  const headlines = useQuery(news.api.headlines, filters);
   // New stories arrive in the background, so look again now and then.
   const refresh = () => {
     summary.reload();
@@ -13,6 +19,11 @@ export function NewsPage() {
   };
   useInterval(refresh, 10_000);
   const now = new Date();
+
+  const updateFilters = (next: HeadlineFilters) => {
+    setFilters(next);
+    window.history.replaceState(null, '', `${window.location.pathname}${serializeFilters(next)}`);
+  };
 
   return (
     <>
@@ -22,10 +33,36 @@ export function NewsPage() {
       {summary.status === 'ready' && (
         <p className="quiet">{summary.data.stories === 0 ? 'Collecting stories…' : `${summary.data.stories} stories from ${SOURCES.length} sources`}</p>
       )}
+      <div className="bar">
+        {TOPIC_FILTERS.map((topic) => (
+          <button
+            key={topic}
+            type="button"
+            aria-pressed={filters.topic === topic}
+            onClick={() => updateFilters({ topic, source: 'All' })}
+          >
+            {topic}
+          </button>
+        ))}
+        <label htmlFor="news-source">Source</label>
+        <select
+          id="news-source"
+          value={filters.source}
+          onChange={(event) => updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value) })}
+        >
+          <option value="All">All sources</option>
+          {sourcesForTopic(filters.topic).map((source) => (
+            <option key={source.id} value={source.id}>
+              {source.name}
+            </option>
+          ))}
+        </select>
+      </div>
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
       {headlines.status === 'ready' && (
         <>
           <h2>Headlines</h2>
+          {headlines.data.headlines.length === 0 && <p>No stories match these filters.</p>}
           <ul aria-label="Headlines" className="stories">
             {headlines.data.headlines.map((headline) => {
               const source = sourceById(headline.source);

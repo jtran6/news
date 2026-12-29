@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineServer, handle } from '../../../framework/server/feature.ts';
 import { news } from '../feature.ts';
+import { matchingSourceIds, normalizeFilters } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
 import { collect } from './collect.ts';
 
@@ -31,11 +32,13 @@ export default defineServer(news, {
       if (!row) throw new Error('The database did not return a count');
       return row;
     }),
-    handle(news.api.headlines, async (_input, db) => {
+    handle(news.api.headlines, async (input, db) => {
+      const ids = matchingSourceIds(normalizeFilters(input.topic, input.source));
+      if (ids.length === 0) return { headlines: [] };
       const rows = await db.rows(
         z.object({ source: z.string(), title: z.string(), url: z.string(), published_at: z.date() }),
-        'select source, title, url, published_at from stories order by published_at desc, id desc limit $1',
-        [HEADLINE_LIMIT],
+        'select source, title, url, published_at from stories where source = ANY($1::text[]) order by published_at desc, id desc limit $2',
+        [ids, HEADLINE_LIMIT],
       );
       return {
         headlines: rows.map(({ source, title, url, published_at }) => ({
