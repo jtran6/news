@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { defineServer, handle } from '../../../framework/server/feature.ts';
+import { news } from '../feature.ts';
+import { collect } from './collect.ts';
+
+export default defineServer(news, {
+  migrations: [
+    {
+      id: '001-create',
+      sql: `
+        create table stories (
+          id integer generated always as identity primary key,
+          source text not null,
+          title text not null,
+          url text not null unique,
+          published_at timestamptz not null
+        );
+        create index stories_newest on stories (published_at desc, id desc);
+        create table source_checks (
+          source text primary key,
+          checked_at timestamptz not null,
+          updated_at timestamptz,
+          error text
+        )`,
+    },
+  ],
+  routes: [
+    handle(news.api.summary, async (_input, db) => {
+      const [row] = await db.rows(z.object({ stories: z.number().int() }), 'select count(*)::integer as stories from stories');
+      if (!row) throw new Error('The database did not return a count');
+      return row;
+    }),
+  ],
+  jobs: [{ everyMinutes: 30, run: collect }],
+});

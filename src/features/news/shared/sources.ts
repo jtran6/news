@@ -1,0 +1,21 @@
+export const TOPICS = ['Labs', 'Tools', 'Community', 'Papers'] as const;
+export type Topic = (typeof TOPICS)[number];
+
+/** Every place stories come from. The addresses are in server/addresses.ts. */
+export const SOURCES = [
+  { id: 'openai', name: 'OpenAI', topic: 'Labs' },
+  { id: 'deepmind', name: 'Google DeepMind', topic: 'Labs' },
+  { id: 'google-research', name: 'Google Research', topic: 'Labs' },
+  { id: 'hugging-face', name: 'Hugging Face', topic: 'Labs' },
+  { id: 'vllm', name: 'vLLM', topic: 'Tools' },
+  { id: 'llama-cpp', name: 'llama.cpp', topic: 'Tools' },
+  { id: 'mlx', name: 'MLX', topic: 'Tools' },
+  { id: 'hacker-news', name: 'Hacker News', topic: 'Community' },
+  { id: 'simon-willison', name: 'Simon Willison', topic: 'Community' },
+  { id: 'latent-space', name: 'Latent Space', topic: 'Community' },
+  { id: 'arxiv-cl', name: 'arXiv cs.CL', topic: 'Papers' },
+  { id: 'arxiv-ai', name: 'arXiv cs.AI', topic: 'Papers' },
+] as const satisfies { id: string; name: string; topic: Topic }[];
+
+export type Source = (typeof SOURCES)[number];
+export type SourceId = Source['id'];

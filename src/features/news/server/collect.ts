@@ -1,0 +1,82 @@
+import { z } from 'zod';
+import type { Db } from '../../../framework/server/db.ts';
+import { cleanTitle, type Entry, FeedError, fetchText, parseFeed, webLink } from '../../../framework/server/feeds.ts';
+import { HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
+import { type Source, SOURCES } from '../shared/sources.ts';
+import { addressOf } from './addresses.ts';
+
+const MAX_AGE = 30 * 86_400_000;
+const aboutAi = matcher(HACKER_NEWS_WORDS);
+const usefulPaper = matcher(PAPER_WORDS);
+
+const hackerNews = z.object({
+  hits: z.array(z.object({ objectID: z.string(), title: z.string(), url: z.string().nullish(), created_at: z.string() })),
+});
+
+function parseHackerNews(text: string): Entry[] {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new FeedError('Sent something that is not a feed');
+  }
+  const parsed = hackerNews.safeParse(data);
+  if (!parsed.success) throw new FeedError('Sent something that is not a feed');
+  return parsed.data.hits.flatMap((hit) => {
+    const title = cleanTitle(hit.title);
+    // A question to the community has no link of its own, so use its discussion.
+    const url = webLink(hit.url ?? '') ?? webLink(`https://news.ycombinator.com/item?id=${encodeURIComponent(hit.objectID)}`);
+    if (title === '' || url === null) return [];
+    const date = new Date(hit.created_at);
+    return [{ title, url, publishedAt: Number.isNaN(date.getTime()) ? null : date, announceType: null }];
+  });
+}
+
+/** What to keep from one source, ready to store. */
+export function readSource(source: Source, text: string, now: Date): { title: string; url: string; publishedAt: Date }[] {
+  let entries = source.id === 'hacker-news' ? parseHackerNews(text) : parseFeed(text);
+  if (source.id === 'hacker-news') entries = entries.filter(({ title }) => aboutAi(title));
+  // arXiv lists new versions of old papers again; those aren't news.
+  if (source.topic === 'Papers') entries = entries.filter(({ title, announceType }) => !announceType?.startsWith('replace') && usefulPaper(title));
+  return entries
+    .map(({ title, url, publishedAt }) => ({
+      // Release titles are often only a version number.
+      title: source.topic === 'Tools' && !title.toLowerCase().startsWith(source.name.toLowerCase()) ? `${source.name} ${title}` : title,
+      url,
+      publishedAt: publishedAt === null || publishedAt > now ? now : publishedAt,
+    }))
+    .filter(({ publishedAt }) => now.getTime() - publishedAt.getTime() <= MAX_AGE);
+}
+
+async function collectSource(source: Source, db: Db): Promise<void> {
+  let error: string | null = null;
+  try {
+    const found = readSource(source, await fetchText(addressOf(source.id)), new Date());
+    await db.run(
+      `insert into stories (source, title, url, published_at)
+       select $1, * from unnest($2::text[], $3::text[], $4::timestamptz[]) on conflict (url) do nothing`,
+      [source.id, found.map(({ title }) => title), found.map(({ url }) => url), found.map(({ publishedAt }) => publishedAt.toISOString())],
+    );
+  } catch (caught) {
+    if (!(caught instanceof FeedError)) console.error(caught);
+    error = caught instanceof FeedError ? caught.message : 'Something went wrong while saving its stories';
+  }
+  // updated_at keeps the last time that worked, so the page can say how old the stories are.
+  await db.run(
+    `insert into source_checks (source, checked_at, updated_at, error) values ($1, now(), case when $2::text is null then now() end, $2)
+     on conflict (source) do update set checked_at = now(), updated_at = coalesce(excluded.updated_at, source_checks.updated_at), error = excluded.error`,
+    [source.id, error],
+  );
+}
+
+let running: Promise<void> | null = null;
+
+/** Visits every source once and stores new stories. One failed source doesn't affect the others. Calls made during a run share it. */
+export function collect(db: Db): Promise<void> {
+  running ??= Promise.all(SOURCES.map((source) => collectSource(source, db)))
+    .then(() => undefined)
+    .finally(() => {
+      running = null;
+    });
+  return running;
+}

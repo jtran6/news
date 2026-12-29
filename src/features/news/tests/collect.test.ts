@@ -1,0 +1,53 @@
+import { expect, test } from 'vitest';
+import { readSource } from '../server/collect.ts';
+import { HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
+import { type SourceId, SOURCES } from '../shared/sources.ts';
+
+const now = new Date('2026-12-29T12:00:00Z');
+
+function read(id: SourceId, text: string) {
+  const source = SOURCES.find((each) => each.id === id);
+  if (!source) throw new Error('missing source');
+  return readSource(source, text, now);
+}
+
+const rss = (...items: { title: string; date?: string; type?: string }[]) =>
+  `<rss><channel>${items.map(({ title, date = '2026-12-29T10:00:00Z', type = 'new' }, index) => `<item><title>${title}</title><link>https://a.example/${index}</link><pubDate>${date}</pubDate><arxiv:announce_type xmlns:arxiv="x">${type}</arxiv:announce_type></item>`).join('')}</channel></rss>`;
+
+const titles = (stories: { title: string }[]) => stories.map(({ title }) => title);
+
+test('Hacker News keeps AI stories, and links a question to its discussion', () => {
+  const hit = (objectID: string, title: string, url?: string) => ({ objectID, title, url, created_at: '2026-12-29T10:00:00Z' });
+  const text = JSON.stringify({ hits: [hit('1', 'Ask HN: Which LLM do you use?'), hit('2', 'Roller coaster rules', 'https://a.example/')] });
+  expect(read('hacker-news', text)).toEqual([
+    { title: 'Ask HN: Which LLM do you use?', url: 'https://news.ycombinator.com/item?id=1', publishedAt: new Date('2026-12-29T10:00:00Z') },
+  ]);
+  expect(() => read('hacker-news', '{"hits":[{}]}')).toThrow('not a feed');
+  expect(() => read('hacker-news', '<html>')).toThrow('not a feed');
+});
+
+test('papers keep new work that matches the keywords', () => {
+  const text = rss({ title: 'Agents that plan' }, { title: 'Agents again', type: 'replace' }, { title: 'Agents once more', type: 'replace-cross' }, { title: 'Bird songs' });
+  expect(titles(read('arxiv-cl', text))).toEqual(['Agents that plan']);
+});
+
+test('release titles say which tool they are for', () => {
+  expect(titles(read('vllm', rss({ title: 'v1.0' }, { title: 'vLLM v2.0' })))).toEqual(['vLLM v1.0', 'vLLM v2.0']);
+});
+
+test('stories older than 30 days are left out and future dates become now', () => {
+  const stories = read('openai', rss({ title: 'old', date: '2026-11-01T00:00:00Z' }, { title: 'early', date: '2027-01-05T00:00:00Z' }, { title: 'undated', date: '?' }));
+  expect(stories.map(({ title, publishedAt }) => [title, publishedAt])).toEqual([
+    ['early', now],
+    ['undated', now],
+  ]);
+});
+
+test('keywords match whole words', () => {
+  const news = matcher(HACKER_NEWS_WORDS);
+  for (const title of ['AI in 2027', 'New LLMs', 'claude deletes', 'Fine-tuning tips', 'What is GPT-6?']) expect(news(title), title).toBe(true);
+  for (const title of ['Air travel', 'I said ai ai', 'Rag rugs', 'Maintaining a boat', 'Travel agents']) expect(news(title), title).toBe(false);
+  const papers = matcher(PAPER_WORDS);
+  expect(papers('Multi-Agent planning')).toBe(true);
+  expect(papers('Reagents in chemistry')).toBe(false);
+});
