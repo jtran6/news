@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { defineServer, handle } from '../../../framework/server/feature.ts';
+import { defineServer, handle, UserError } from '../../../framework/server/feature.ts';
 import { news } from '../feature.ts';
 import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
@@ -32,6 +32,14 @@ export default defineServer(news, {
         where newer.source = stories.source and newer.title = stories.title
           and newer.published_at = stories.published_at and newer.id > stories.id`,
     },
+    {
+      id: '003-saved-stories',
+      sql: `
+        create table saved_stories (
+          story_id integer primary key references stories(id) on delete cascade,
+          saved_at timestamptz not null default now()
+        )`,
+    },
   ],
   routes: [
     handle(news.api.summary, async (_input, db) => {
@@ -40,25 +48,53 @@ export default defineServer(news, {
       return row;
     }),
     handle(news.api.headlines, async (input, db) => {
-      const filters = normalizeFilters(input.topic, input.source, input.search);
+      const filters = normalizeFilters(input.topic, input.source, input.search, input.savedOnly);
       const ids = matchingSourceIds(filters);
       if (ids.length === 0) return { headlines: [] };
       const words = searchWords(filters.search);
-      const conditions = words.map((_, index) => `lower(title) like $${index + 3} escape '!'`).join(' and ');
-      const where = conditions === '' ? 'source = ANY($1::text[])' : `source = ANY($1::text[]) and ${conditions}`;
+      const conditions = words.map((_, index) => `lower(stories.title) like $${index + 3} escape '!'`).join(' and ');
+      let where = 'stories.source = ANY($1::text[])';
+      if (filters.savedOnly) where += ' and saved_stories.story_id is not null';
+      if (conditions !== '') where += ` and ${conditions}`;
       const rows = await db.rows(
-        z.object({ source: z.string(), title: z.string(), url: z.string(), published_at: z.date() }),
-        `select source, title, url, published_at from stories where ${where} order by published_at desc, id desc limit $2`,
+        z.object({
+          id: z.number().int(),
+          source: z.string(),
+          title: z.string(),
+          url: z.string(),
+          published_at: z.date(),
+          saved: z.boolean(),
+        }),
+        `select stories.id, stories.source, stories.title, stories.url, stories.published_at,
+                saved_stories.story_id is not null as saved
+           from stories
+           left join saved_stories on saved_stories.story_id = stories.id
+          where ${where}
+          order by stories.published_at desc, stories.id desc limit $2`,
         [ids, HEADLINE_LIMIT, ...words.map(searchLikePattern)],
       );
       return {
-        headlines: rows.map(({ source, title, url, published_at }) => ({
+        headlines: rows.map(({ id, source, title, url, published_at, saved }) => ({
+          id,
           source,
           title,
           url,
           publishedAt: published_at.toISOString(),
+          saved,
         })),
       };
+    }),
+    handle(news.api.setSaved, async (input, db) => {
+      const [story] = await db.rows(z.object({ id: z.number().int() }), 'select id from stories where id = $1', [
+        input.storyId,
+      ]);
+      if (!story) throw new UserError('Story not found', 404);
+      if (input.saved) {
+        await db.run('insert into saved_stories (story_id) values ($1) on conflict (story_id) do nothing', [input.storyId]);
+      } else {
+        await db.run('delete from saved_stories where story_id = $1', [input.storyId]);
+      }
+      return { saved: input.saved };
     }),
   ],
   jobs: [{ everyMinutes: 30, run: collect }],

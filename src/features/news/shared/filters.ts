@@ -3,7 +3,7 @@ import { SOURCES, TOPICS, type Source, type SourceId, type Topic } from './sourc
 export type TopicFilter = 'All' | Topic;
 export type SourceFilter = 'All' | SourceId;
 
-export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter; search: string };
+export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter; search: string; savedOnly: boolean };
 
 export const MAX_SEARCH_LENGTH = 100;
 
@@ -44,18 +44,28 @@ function findSourceFilter(value: string): SourceFilter | undefined {
 }
 
 /** Unknown topics and sources count as "All" and "All sources". A known source from another topic is kept, so it matches nothing. */
-export function normalizeFilters(topic: string, source: string, search = ''): HeadlineFilters {
+export function normalizeFilters(topic: string, source: string, search = '', savedOnly = false): HeadlineFilters {
   return {
     topic: findTopicFilter(topic) ?? 'All',
     source: findSourceFilter(source) ?? 'All',
     search: normalizeSearch(search),
+    savedOnly,
   };
 }
 
-/** Reads the topic, source and search from a page address. Missing or unknown values count as "All" and "All sources". */
+function parseSavedOnly(value: string | null): boolean {
+  return value === 'true' || value === '1';
+}
+
+/** Reads the topic, source, search and saved-only choice from a page address. Missing or unknown values count as "All" and "All sources", and saved-only counts as off. */
 export function parseFilters(search: string): HeadlineFilters {
   const params = new URLSearchParams(search);
-  return normalizeFilters(params.get('topic') ?? '', params.get('source') ?? '', params.get('search') ?? '');
+  return normalizeFilters(
+    params.get('topic') ?? '',
+    params.get('source') ?? '',
+    params.get('search') ?? '',
+    parseSavedOnly(params.get('savedOnly')),
+  );
 }
 
 /** A select value is a source id or "All"; anything else counts as "All sources". */
@@ -63,12 +73,13 @@ export function parseSourceFilter(value: string): SourceFilter {
   return findSourceFilter(value) ?? 'All';
 }
 
-/** Writes the filters into a page address, topic first, then source, then search. Empty or whitespace-only search is left out. */
+/** Writes the filters into a page address, topic first, then source, then search, then saved-only. Empty or whitespace-only search is left out, and saved-only is left out when it is off. */
 export function serializeFilters(filters: HeadlineFilters): string {
   const params = new URLSearchParams();
   params.set('topic', filters.topic);
   params.set('source', filters.source);
   if (filters.search.trim() !== '') params.set('search', filters.search);
+  if (filters.savedOnly) params.set('savedOnly', 'true');
   return `?${params.toString()}`;
 }
 

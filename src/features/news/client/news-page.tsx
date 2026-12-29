@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useInterval, useQuery, useWindowEvent } from '../../../framework/client/hooks.ts';
+import { useAction, useInterval, useQuery, useWindowEvent } from '../../../framework/client/hooks.ts';
 import { news } from '../feature.ts';
 import {
   MAX_SEARCH_LENGTH,
@@ -22,6 +22,7 @@ export function NewsPage() {
   });
   const summary = useQuery(news.api.summary, {});
   const headlines = useQuery(news.api.headlines, filters);
+  const setSaved = useAction(news.api.setSaved);
   // New stories arrive in the background, so look again now and then.
   const refresh = () => {
     summary.reload();
@@ -49,7 +50,7 @@ export function NewsPage() {
             key={topic}
             type="button"
             aria-pressed={filters.topic === topic}
-            onClick={() => updateFilters({ topic, source: 'All', search: filters.search })}
+            onClick={() => updateFilters({ ...filters, topic, source: 'All' })}
           >
             {topic}
           </button>
@@ -59,9 +60,7 @@ export function NewsPage() {
           <select
             id="news-source"
             value={filters.source}
-            onChange={(event) =>
-              updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value), search: filters.search })
-            }
+            onChange={(event) => updateFilters({ ...filters, source: parseSourceFilter(event.target.value) })}
           >
             <option value="All">All sources</option>
             {sourcesForTopic(filters.topic).map((source) => (
@@ -78,12 +77,14 @@ export function NewsPage() {
             type="text"
             value={filters.search}
             maxLength={MAX_SEARCH_LENGTH}
-            onChange={(event) =>
-              updateFilters({ topic: filters.topic, source: filters.source, search: normalizeSearch(event.target.value) })
-            }
+            onChange={(event) => updateFilters({ ...filters, search: normalizeSearch(event.target.value) })}
           />
         </div>
+        <button type="button" aria-pressed={filters.savedOnly} onClick={() => updateFilters({ ...filters, savedOnly: !filters.savedOnly })}>
+          Saved only
+        </button>
       </div>
+      {setSaved.error && <p role="alert">{setSaved.error}</p>}
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
       {headlines.status === 'ready' && (
         <>
@@ -91,6 +92,8 @@ export function NewsPage() {
           {headlines.data.headlines.length === 0 &&
             (searchWords(filters.search).length > 0 ? (
               <p>No headlines found for "{filters.search}".</p>
+            ) : filters.savedOnly ? (
+              <p>No saved stories match these filters.</p>
             ) : (
               <p>No stories match these filters.</p>
             ))}
@@ -98,7 +101,7 @@ export function NewsPage() {
             {headlines.data.headlines.map((headline) => {
               const source = sourceById(headline.source);
               return (
-                <li key={headline.url}>
+                <li key={headline.id}>
                   <a href={headline.url} target="_blank" rel="noreferrer">
                     {headline.title}
                   </a>
@@ -111,6 +114,16 @@ export function NewsPage() {
                     )}
                     <span>{formatAge(new Date(headline.publishedAt), now)}</span>
                   </p>
+                  <button
+                    type="button"
+                    aria-label={`Save ${headline.title}`}
+                    aria-pressed={headline.saved}
+                    onClick={() => {
+                      void setSaved.run({ storyId: headline.id, saved: !headline.saved });
+                    }}
+                  >
+                    {headline.saved ? 'Saved' : 'Save'}
+                  </button>
                 </li>
               );
             })}
