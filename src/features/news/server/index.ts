@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineServer, handle } from '../../../framework/server/feature.ts';
 import { news } from '../feature.ts';
-import { matchingSourceIds, normalizeFilters } from '../shared/filters.ts';
+import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
 import { collect } from './collect.ts';
 
@@ -40,12 +40,16 @@ export default defineServer(news, {
       return row;
     }),
     handle(news.api.headlines, async (input, db) => {
-      const ids = matchingSourceIds(normalizeFilters(input.topic, input.source));
+      const filters = normalizeFilters(input.topic, input.source, input.search);
+      const ids = matchingSourceIds(filters);
       if (ids.length === 0) return { headlines: [] };
+      const words = searchWords(filters.search);
+      const conditions = words.map((_, index) => `lower(title) like $${index + 3} escape '!'`).join(' and ');
+      const where = conditions === '' ? 'source = ANY($1::text[])' : `source = ANY($1::text[]) and ${conditions}`;
       const rows = await db.rows(
         z.object({ source: z.string(), title: z.string(), url: z.string(), published_at: z.date() }),
-        'select source, title, url, published_at from stories where source = ANY($1::text[]) order by published_at desc, id desc limit $2',
-        [ids, HEADLINE_LIMIT],
+        `select source, title, url, published_at from stories where ${where} order by published_at desc, id desc limit $2`,
+        [ids, HEADLINE_LIMIT, ...words.map(searchLikePattern)],
       );
       return {
         headlines: rows.map(({ source, title, url, published_at }) => ({

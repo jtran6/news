@@ -1,24 +1,35 @@
 import { expect, test } from 'vitest';
-import { matchingSourceIds, normalizeFilters, parseFilters, parseSourceFilter, serializeFilters, sourcesForTopic } from '../shared/filters.ts';
+import {
+  matchingSourceIds,
+  MAX_SEARCH_LENGTH,
+  normalizeFilters,
+  normalizeSearch,
+  parseFilters,
+  parseSourceFilter,
+  searchLikePattern,
+  searchWords,
+  serializeFilters,
+  sourcesForTopic,
+} from '../shared/filters.ts';
 
 test('missing filters count as All and All sources', () => {
-  expect(parseFilters('')).toEqual({ topic: 'All', source: 'All' });
-  expect(parseFilters('?topic=Labs')).toEqual({ topic: 'Labs', source: 'All' });
-  expect(parseFilters('?source=openai')).toEqual({ topic: 'All', source: 'openai' });
+  expect(parseFilters('')).toEqual({ topic: 'All', source: 'All', search: '' });
+  expect(parseFilters('?topic=Labs')).toEqual({ topic: 'Labs', source: 'All', search: '' });
+  expect(parseFilters('?source=openai')).toEqual({ topic: 'All', source: 'openai', search: '' });
 });
 
 test('unknown topics and sources count as All and All sources', () => {
-  expect(parseFilters('?topic=No%20such%20value&source=No%20such%20value')).toEqual({ topic: 'All', source: 'All' });
-  expect(normalizeFilters('labs', 'OpenAI')).toEqual({ topic: 'All', source: 'All' });
+  expect(parseFilters('?topic=No%20such%20value&source=No%20such%20value')).toEqual({ topic: 'All', source: 'All', search: '' });
+  expect(normalizeFilters('labs', 'OpenAI')).toEqual({ topic: 'All', source: 'All', search: '' });
   expect(parseSourceFilter('No such value')).toBe('All');
   expect(parseSourceFilter('All')).toBe('All');
   expect(parseSourceFilter('vllm')).toBe('vllm');
 });
 
 test('a known source from another topic is kept so it matches nothing', () => {
-  expect(parseFilters('?topic=Labs&source=vllm')).toEqual({ topic: 'Labs', source: 'vllm' });
-  expect(matchingSourceIds({ topic: 'Labs', source: 'vllm' })).toEqual([]);
-  expect(matchingSourceIds({ topic: 'Labs', source: 'openai' })).toEqual(['openai']);
+  expect(parseFilters('?topic=Labs&source=vllm')).toEqual({ topic: 'Labs', source: 'vllm', search: '' });
+  expect(matchingSourceIds({ topic: 'Labs', source: 'vllm', search: '' })).toEqual([]);
+  expect(matchingSourceIds({ topic: 'Labs', source: 'openai', search: '' })).toEqual(['openai']);
 });
 
 test('sources for a topic are listed by name', () => {
@@ -30,15 +41,50 @@ test('sources for a topic are listed by name', () => {
 });
 
 test('matching source ids follow both choices', () => {
-  expect(matchingSourceIds({ topic: 'All', source: 'All' })).toHaveLength(12);
-  expect(matchingSourceIds({ topic: 'Tools', source: 'All' }).sort()).toEqual(['llama-cpp', 'mlx', 'vllm']);
-  expect(matchingSourceIds({ topic: 'All', source: 'arxiv-ai' })).toEqual(['arxiv-ai']);
-  expect(matchingSourceIds({ topic: 'Papers', source: 'arxiv-ai' })).toEqual(['arxiv-ai']);
+  expect(matchingSourceIds({ topic: 'All', source: 'All', search: '' })).toHaveLength(12);
+  expect(matchingSourceIds({ topic: 'Tools', source: 'All', search: '' }).sort()).toEqual(['llama-cpp', 'mlx', 'vllm']);
+  expect(matchingSourceIds({ topic: 'All', source: 'arxiv-ai', search: '' })).toEqual(['arxiv-ai']);
+  expect(matchingSourceIds({ topic: 'Papers', source: 'arxiv-ai', search: '' })).toEqual(['arxiv-ai']);
 });
 
 test('filters round trip through the address, topic first', () => {
-  const filters = { topic: 'Papers' as const, source: 'arxiv-ai' as const };
+  const filters = { topic: 'Papers' as const, source: 'arxiv-ai' as const, search: '' };
   expect(serializeFilters(filters)).toBe('?topic=Papers&source=arxiv-ai');
   expect(parseFilters(serializeFilters(filters))).toEqual(filters);
-  expect(parseFilters(serializeFilters({ topic: 'All', source: 'All' }))).toEqual({ topic: 'All', source: 'All' });
+  expect(parseFilters(serializeFilters({ topic: 'All', source: 'All', search: '' }))).toEqual({ topic: 'All', source: 'All', search: '' });
+});
+
+test('search round trips through the address after topic and source', () => {
+  const filters = { topic: 'Labs' as const, source: 'openai' as const, search: 'open lab' };
+  expect(serializeFilters(filters)).toBe('?topic=Labs&source=openai&search=open+lab');
+  expect(parseFilters(serializeFilters(filters))).toEqual(filters);
+  expect(parseFilters('?topic=Labs&source=openai&search=open')).toEqual({ topic: 'Labs', source: 'openai', search: 'open' });
+});
+
+test('empty and whitespace-only search is left out of the address', () => {
+  expect(serializeFilters({ topic: 'All', source: 'All', search: '' })).toBe('?topic=All&source=All');
+  expect(serializeFilters({ topic: 'All', source: 'All', search: '   ' })).toBe('?topic=All&source=All');
+});
+
+test('search is kept to 100 characters', () => {
+  expect(MAX_SEARCH_LENGTH).toBe(100);
+  expect(normalizeSearch('a'.repeat(120))).toBe('a'.repeat(100));
+  expect(normalizeSearch('short')).toBe('short');
+  expect(parseFilters(`?search=${'a'.repeat(120)}`).search).toBe('a'.repeat(100));
+});
+
+test('search words split on whitespace and drop empties', () => {
+  expect(searchWords('')).toEqual([]);
+  expect(searchWords('   ')).toEqual([]);
+  expect(searchWords('infer')).toEqual(['infer']);
+  expect(searchWords('caches  smaller\tprompt')).toEqual(['caches', 'smaller', 'prompt']);
+});
+
+test('search LIKE patterns match anywhere, case-insensitively, with % _ and ! literal', () => {
+  expect(searchLikePattern('INFER')).toBe('%infer%');
+  expect(searchLikePattern('%')).toBe('%!%%');
+  expect(searchLikePattern('_')).toBe('%!_%');
+  expect(searchLikePattern('100%')).toBe('%100!%%');
+  expect(searchLikePattern('under_score')).toBe('%under!_score%');
+  expect(searchLikePattern('a!b')).toBe('%a!!b%');
 });

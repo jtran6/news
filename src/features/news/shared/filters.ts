@@ -3,7 +3,28 @@ import { SOURCES, TOPICS, type Source, type SourceId, type Topic } from './sourc
 export type TopicFilter = 'All' | Topic;
 export type SourceFilter = 'All' | SourceId;
 
-export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter };
+export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter; search: string };
+
+export const MAX_SEARCH_LENGTH = 100;
+
+/** Keeps at most `MAX_SEARCH_LENGTH` characters, as the search box does. */
+export function normalizeSearch(value: string): string {
+  return value.slice(0, MAX_SEARCH_LENGTH);
+}
+
+/** The words to look for: split on whitespace, with empty pieces dropped. Empty or whitespace-only search has no words. */
+export function searchWords(search: string): string[] {
+  return search.split(/\s+/).filter((word) => word !== '');
+}
+
+/**
+ * A SQL LIKE pattern matching `word` anywhere in a headline, case-insensitively when compared
+ * against `lower(title)`. The escape character is `!`, so `!`, `%` and `_` in the word match only
+ * themselves.
+ */
+export function searchLikePattern(word: string): string {
+  return `%${word.toLowerCase().replace(/([!%_])/g, '!$1')}%`;
+}
 
 export const TOPIC_FILTERS: readonly TopicFilter[] = ['All', ...TOPICS];
 
@@ -23,17 +44,18 @@ function findSourceFilter(value: string): SourceFilter | undefined {
 }
 
 /** Unknown topics and sources count as "All" and "All sources". A known source from another topic is kept, so it matches nothing. */
-export function normalizeFilters(topic: string, source: string): HeadlineFilters {
+export function normalizeFilters(topic: string, source: string, search = ''): HeadlineFilters {
   return {
     topic: findTopicFilter(topic) ?? 'All',
     source: findSourceFilter(source) ?? 'All',
+    search: normalizeSearch(search),
   };
 }
 
-/** Reads the topic and source from a page address. Missing or unknown values count as "All" and "All sources". */
+/** Reads the topic, source and search from a page address. Missing or unknown values count as "All" and "All sources". */
 export function parseFilters(search: string): HeadlineFilters {
   const params = new URLSearchParams(search);
-  return normalizeFilters(params.get('topic') ?? '', params.get('source') ?? '');
+  return normalizeFilters(params.get('topic') ?? '', params.get('source') ?? '', params.get('search') ?? '');
 }
 
 /** A select value is a source id or "All"; anything else counts as "All sources". */
@@ -41,11 +63,12 @@ export function parseSourceFilter(value: string): SourceFilter {
   return findSourceFilter(value) ?? 'All';
 }
 
-/** Writes the filters into a page address, topic first, then source. */
+/** Writes the filters into a page address, topic first, then source, then search. Empty or whitespace-only search is left out. */
 export function serializeFilters(filters: HeadlineFilters): string {
   const params = new URLSearchParams();
   params.set('topic', filters.topic);
   params.set('source', filters.source);
+  if (filters.search.trim() !== '') params.set('search', filters.search);
   return `?${params.toString()}`;
 }
 

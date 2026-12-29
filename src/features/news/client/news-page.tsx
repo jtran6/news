@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import { useInterval, useQuery, useWindowEvent } from '../../../framework/client/hooks.ts';
 import { news } from '../feature.ts';
-import { parseFilters, parseSourceFilter, serializeFilters, sourcesForTopic, TOPIC_FILTERS, type HeadlineFilters } from '../shared/filters.ts';
+import {
+  MAX_SEARCH_LENGTH,
+  normalizeSearch,
+  parseFilters,
+  parseSourceFilter,
+  searchWords,
+  serializeFilters,
+  sourcesForTopic,
+  TOPIC_FILTERS,
+  type HeadlineFilters,
+} from '../shared/filters.ts';
 import { formatAge } from '../shared/headlines.ts';
 import { SOURCES, sourceById } from '../shared/sources.ts';
 
@@ -39,7 +49,7 @@ export function NewsPage() {
             key={topic}
             type="button"
             aria-pressed={filters.topic === topic}
-            onClick={() => updateFilters({ topic, source: 'All' })}
+            onClick={() => updateFilters({ topic, source: 'All', search: filters.search })}
           >
             {topic}
           </button>
@@ -49,7 +59,9 @@ export function NewsPage() {
           <select
             id="news-source"
             value={filters.source}
-            onChange={(event) => updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value) })}
+            onChange={(event) =>
+              updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value), search: filters.search })
+            }
           >
             <option value="All">All sources</option>
             {sourcesForTopic(filters.topic).map((source) => (
@@ -59,12 +71,29 @@ export function NewsPage() {
             ))}
           </select>
         </div>
+        <div className="field">
+          <label htmlFor="news-search">Search</label>
+          <input
+            id="news-search"
+            type="text"
+            value={filters.search}
+            maxLength={MAX_SEARCH_LENGTH}
+            onChange={(event) =>
+              updateFilters({ topic: filters.topic, source: filters.source, search: normalizeSearch(event.target.value) })
+            }
+          />
+        </div>
       </div>
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
       {headlines.status === 'ready' && (
         <>
           <h2>Headlines</h2>
-          {headlines.data.headlines.length === 0 && <p>No stories match these filters.</p>}
+          {headlines.data.headlines.length === 0 &&
+            (searchWords(filters.search).length > 0 ? (
+              <p>No headlines found for "{filters.search}".</p>
+            ) : (
+              <p>No stories match these filters.</p>
+            ))}
           <ul aria-label="Headlines" className="stories">
             {headlines.data.headlines.map((headline) => {
               const source = sourceById(headline.source);
