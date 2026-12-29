@@ -59,6 +59,7 @@ Follow `src/features/news` when adding anything.
 - Story list: `<ul className="stories">`; in each `<li>`, the link, then `<p className="meta">` with the source and age.
   Add `className="read"` to the `<li>` to dim it.
 - Topic colour: `<span className="tag" data-topic="Labs">Labs</span>`, with any of the four topics.
+- A label beside its control: `<div className="field">` around both, so they stay together.
 - A row of filters or buttons: `<div className="bar">`. A chosen button has `aria-pressed="true"`.
 - `className="quiet"` for less important text, `className="warning"` for a source that failed, `role="alert"` for errors.
 - Take colours from the variables at the top of the file. Never use colour alone to say something.

@@ -44,19 +44,21 @@ export function NewsPage() {
             {topic}
           </button>
         ))}
-        <label htmlFor="news-source">Source</label>
-        <select
-          id="news-source"
-          value={filters.source}
-          onChange={(event) => updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value) })}
-        >
-          <option value="All">All sources</option>
-          {sourcesForTopic(filters.topic).map((source) => (
-            <option key={source.id} value={source.id}>
-              {source.name}
-            </option>
-          ))}
-        </select>
+        <div className="field">
+          <label htmlFor="news-source">Source</label>
+          <select
+            id="news-source"
+            value={filters.source}
+            onChange={(event) => updateFilters({ topic: filters.topic, source: parseSourceFilter(event.target.value) })}
+          >
+            <option value="All">All sources</option>
+            {sourcesForTopic(filters.topic).map((source) => (
+              <option key={source.id} value={source.id}>
+                {source.name}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
       {headlines.status === 'ready' && (
