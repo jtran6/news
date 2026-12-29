@@ -51,3 +51,13 @@ test('keywords match whole words', () => {
   expect(papers('Multi-Agent planning')).toBe(true);
   expect(papers('Reagents in chemistry')).toBe(false);
 });
+
+test('a story listed twice is kept once', () => {
+  const story = { title: 'Same', date: '2026-12-29T10:00:00Z' };
+  expect(read('latent-space', rss(story, story, { title: 'Same', date: '2026-12-28T10:00:00Z' }))).toHaveLength(2);
+});
+
+test('only the newest llama.cpp build is kept', () => {
+  const stories = read('llama-cpp', rss({ title: 'b2', date: '2026-12-29T09:00:00Z' }, { title: 'b3', date: '2026-12-29T11:00:00Z' }, { title: 'b1', date: '2026-12-28T10:00:00Z' }));
+  expect(titles(stories)).toEqual(['llama.cpp b3']);
+});

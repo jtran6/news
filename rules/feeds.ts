@@ -2,6 +2,10 @@
 import { createServer } from 'node:http';
 
 type Sample = { title: string; url: string; hoursAgo: number; replaced?: boolean };
+type Published = Sample & { date: string };
+
+/** The date is set once, as in a real feed. */
+const publishNow = (sample: Sample): Published => ({ ...sample, date: new Date(Date.now() - sample.hoursAgo * 3_600_000).toISOString() });
 
 const story = (title: string, hoursAgo: number): Sample => ({
   title,
@@ -27,12 +31,11 @@ const START: Record<string, Sample[]> = {
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 
-function write(source: string, stories: Sample[]): string {
-  const dated = stories.map((each) => ({ ...each, date: new Date(Date.now() - each.hoursAgo * 3_600_000).toISOString() }));
+function write(source: string, stories: Published[]): string {
   if (source === 'hacker-news') {
-    return JSON.stringify({ hits: dated.map(({ title, url, date }, index) => ({ objectID: String(index), title, url, created_at: date })) });
+    return JSON.stringify({ hits: stories.map(({ title, url, date }, index) => ({ objectID: String(index), title, url, created_at: date })) });
   }
-  const items = dated.map(
+  const items = stories.map(
     ({ title, url, date, replaced }) =>
       `<item><title>${escape(title)}</title><link>${escape(url)}</link><pubDate>${date}</pubDate><arxiv:announce_type>${replaced ? 'replace' : 'new'}</arxiv:announce_type></item>`,
   );
@@ -42,6 +45,8 @@ function write(source: string, stories: Sample[]): string {
 export type Feeds = {
   /** Adds a story to a source, such as 'openai'. The app sees it the next time it collects. */
   publish(source: string, story: { title: string; url?: string; hoursAgo?: number }): void;
+  /** Gives a story a new address, as websites sometimes do. */
+  move(source: string, title: string, url: string): void;
   /** Makes a source answer with an error from now on. */
   fail(source: string): void;
   /** Makes a failed source work again. */
@@ -49,9 +54,9 @@ export type Feeds = {
 };
 
 export async function startFeeds(): Promise<Feeds & { url: string; stop(): Promise<void> }> {
-  const feeds = new Map(Object.entries(START).map(([source, stories]) => [source, [...stories]]));
+  const feeds = new Map(Object.entries(START).map(([source, stories]) => [source, stories.map(publishNow)]));
   const failed = new Set<string>();
-  const known = (source: string): Sample[] => {
+  const known = (source: string): Published[] => {
     const stories = feeds.get(source);
     if (!stories) throw new Error(`There is no source "${source}". Use one of: ${[...feeds.keys()].join(', ')}`);
     return stories;
@@ -69,7 +74,12 @@ export async function startFeeds(): Promise<Feeds & { url: string; stop(): Promi
     url: `http://127.0.0.1:${address.port}`,
     publish: (source, { title, url, hoursAgo = 0 }) => {
       const sample = story(title, hoursAgo);
-      known(source).push({ ...sample, url: url ?? sample.url });
+      known(source).push(publishNow({ ...sample, url: url ?? sample.url }));
+    },
+    move: (source, title, url) => {
+      const found = known(source).find((each) => each.title === title);
+      if (!found) throw new Error(`"${source}" has no story "${title}"`);
+      found.url = url;
     },
     fail: (source) => {
       known(source);

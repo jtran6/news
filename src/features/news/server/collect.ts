@@ -2,10 +2,12 @@ import { z } from 'zod';
 import type { Db } from '../../../framework/server/db.ts';
 import { cleanTitle, type Entry, FeedError, fetchText, parseFeed, webLink } from '../../../framework/server/feeds.ts';
 import { HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
-import { type Source, SOURCES } from '../shared/sources.ts';
+import { type Source, type SourceId, SOURCES } from '../shared/sources.ts';
 import { addressOf } from './addresses.ts';
 
 const MAX_AGE = 30 * 86_400_000;
+/** These publish several builds a day, so only the newest is worth showing. */
+const NEWEST_ONLY: ReadonlySet<SourceId> = new Set<SourceId>(['llama-cpp']);
 const aboutAi = matcher(HACKER_NEWS_WORDS);
 const usefulPaper = matcher(PAPER_WORDS);
 
@@ -32,31 +34,51 @@ function parseHackerNews(text: string): Entry[] {
   });
 }
 
+type Found = { title: string; url: string; publishedAt: Date };
+
 /** What to keep from one source, ready to store. */
-export function readSource(source: Source, text: string, now: Date): { title: string; url: string; publishedAt: Date }[] {
+export function readSource(source: Source, text: string, now: Date): Found[] {
   let entries = source.id === 'hacker-news' ? parseHackerNews(text) : parseFeed(text);
   if (source.id === 'hacker-news') entries = entries.filter(({ title }) => aboutAi(title));
   // arXiv lists new versions of old papers again; those aren't news.
   if (source.topic === 'Papers') entries = entries.filter(({ title, announceType }) => !announceType?.startsWith('replace') && usefulPaper(title));
-  return entries
+  const seen = new Set<string>();
+  const found = entries
     .map(({ title, url, publishedAt }) => ({
       // Release titles are often only a version number.
       title: source.topic === 'Tools' && !title.toLowerCase().startsWith(source.name.toLowerCase()) ? `${source.name} ${title}` : title,
       url,
       publishedAt: publishedAt === null || publishedAt > now ? now : publishedAt,
     }))
-    .filter(({ publishedAt }) => now.getTime() - publishedAt.getTime() <= MAX_AGE);
+    .filter(({ publishedAt }) => now.getTime() - publishedAt.getTime() <= MAX_AGE)
+    .filter(({ title, publishedAt }) => {
+      const key = `${publishedAt.toISOString()} ${title}`;
+      return !seen.has(key) && seen.add(key);
+    });
+  if (!NEWEST_ONLY.has(source.id)) return found;
+  return found.sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime()).slice(0, 1);
+}
+
+async function store(source: Source, found: Found[], db: Db): Promise<void> {
+  const values = [source.id, found.map(({ title }) => title), found.map(({ url }) => url), found.map(({ publishedAt }) => publishedAt.toISOString())];
+  const list = 'unnest($2::text[], $3::text[], $4::timestamptz[]) as found (title, url, published_at)';
+  // The same title and time at a new address is a story that moved, so follow it. A title alone can be used again.
+  await db.run(
+    `update stories set url = found.url from ${list}
+     where stories.source = $1 and stories.title = found.title and stories.published_at = found.published_at
+       and not exists (select from stories as other where other.url = found.url)`,
+    values,
+  );
+  await db.run(`insert into stories (source, title, url, published_at) select $1, found.* from ${list} on conflict (url) do nothing`, values);
+  if (NEWEST_ONLY.has(source.id) && found.length > 0) {
+    await db.run('delete from stories where source = $1 and url <> all($2::text[])', [source.id, found.map(({ url }) => url)]);
+  }
 }
 
 async function collectSource(source: Source, db: Db): Promise<void> {
   let error: string | null = null;
   try {
-    const found = readSource(source, await fetchText(addressOf(source.id)), new Date());
-    await db.run(
-      `insert into stories (source, title, url, published_at)
-       select $1, * from unnest($2::text[], $3::text[], $4::timestamptz[]) on conflict (url) do nothing`,
-      [source.id, found.map(({ title }) => title), found.map(({ url }) => url), found.map(({ publishedAt }) => publishedAt.toISOString())],
-    );
+    await store(source, readSource(source, await fetchText(addressOf(source.id)), new Date()), db);
   } catch (caught) {
     if (!(caught instanceof FeedError)) console.error(caught);
     error = caught instanceof FeedError ? caught.message : 'Something went wrong while saving its stories';

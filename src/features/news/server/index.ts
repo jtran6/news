@@ -25,6 +25,13 @@ export default defineServer(news, {
           error text
         )`,
     },
+    {
+      id: '002-moved-stories',
+      sql: `
+        delete from stories using stories as newer
+        where newer.source = stories.source and newer.title = stories.title
+          and newer.published_at = stories.published_at and newer.id > stories.id`,
+    },
   ],
   routes: [
     handle(news.api.summary, async (_input, db) => {
