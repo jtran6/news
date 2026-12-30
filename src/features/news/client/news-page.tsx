@@ -14,6 +14,7 @@ import {
 } from '../shared/filters.ts';
 import { formatAge } from '../shared/headlines.ts';
 import { SOURCES, sourceById } from '../shared/sources.ts';
+import { formatSourceProblem, formatUpdatedAt } from '../shared/status.ts';
 
 export function NewsPage() {
   const [filters, setFilters] = useState<HeadlineFilters>(() => parseFilters(window.location.search));
@@ -24,12 +25,13 @@ export function NewsPage() {
   const headlines = useQuery(news.api.headlines, filters);
   const setSaved = useAction(news.api.setSaved);
   const setRead = useAction(news.api.setRead);
+  const refreshAction = useAction(news.api.refresh);
   // New stories arrive in the background, so look again now and then.
-  const refresh = () => {
+  const poll = () => {
     summary.reload();
     headlines.reload();
   };
-  useInterval(refresh, 10_000);
+  useInterval(poll, 10_000);
   const now = new Date();
 
   const updateFilters = (next: HeadlineFilters) => {
@@ -43,7 +45,31 @@ export function NewsPage() {
       {summary.status === 'loading' && <p className="quiet">Loading…</p>}
       {summary.status === 'error' && <p role="alert">{summary.message}</p>}
       {summary.status === 'ready' && (
-        <p className="quiet">{summary.data.stories === 0 ? 'Collecting stories…' : `${summary.data.stories} stories from ${SOURCES.length} sources`}</p>
+        <>
+          <p className="quiet">{summary.data.stories === 0 ? 'Collecting stories…' : `${summary.data.stories} stories from ${SOURCES.length} sources`}</p>
+          <div className="bar">
+            <p className="quiet">{formatUpdatedAt(summary.data.updatedAt, now)}</p>
+            <button
+              type="button"
+              disabled={refreshAction.pending}
+              onClick={() => {
+                void refreshAction.run({});
+              }}
+            >
+              {refreshAction.pending ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
+          {refreshAction.error && <p role="alert">{refreshAction.error}</p>}
+          {summary.data.problems.length > 0 && (
+            <ul aria-label="Source problems" className="warning">
+              {summary.data.problems.map((problem) => (
+                <li key={problem.source} className="warning">
+                  {formatSourceProblem(problem, now)}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
       <div className="bar">
         {TOPIC_FILTERS.map((topic) => (

@@ -7,7 +7,15 @@ export const news = defineFeature({
   title: 'News',
   path: '/news',
   api: {
-    summary: query('/api/news/summary', { input: z.object({}), output: z.object({ stories: z.number().int() }) }),
+    summary: query('/api/news/summary', {
+      input: z.object({}),
+      output: z.object({
+        stories: z.number().int(),
+        updatedAt: z.string().nullable(),
+        problems: z.array(z.object({ source: z.string(), error: z.string(), updatedAt: z.string().nullable() })),
+      }),
+    }),
+    refresh: action('/api/news/refresh', { input: z.object({}), output: z.object({ refreshed: z.boolean() }) }),
     headlines: query('/api/news/headlines', {
       input: z.object({
         topic: z.string(),

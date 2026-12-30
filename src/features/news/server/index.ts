@@ -3,6 +3,7 @@ import { defineServer, handle, UserError } from '../../../framework/server/featu
 import { news } from '../feature.ts';
 import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
+import { sortProblemsByName } from '../shared/status.ts';
 import { collect } from './collect.ts';
 
 export default defineServer(news, {
@@ -53,7 +54,29 @@ export default defineServer(news, {
     handle(news.api.summary, async (_input, db) => {
       const [row] = await db.rows(z.object({ stories: z.number().int() }), 'select count(*)::integer as stories from stories');
       if (!row) throw new Error('The database did not return a count');
-      return row;
+      const [latest] = await db.rows(
+        z.object({ updated_at: z.date().nullable() }),
+        'select max(updated_at) as updated_at from source_checks',
+      );
+      const problemRows = await db.rows(
+        z.object({ source: z.string(), error: z.string(), updated_at: z.date().nullable() }),
+        'select source, error, updated_at from source_checks where error is not null',
+      );
+      return {
+        stories: row.stories,
+        updatedAt: latest?.updated_at?.toISOString() ?? null,
+        problems: sortProblemsByName(
+          problemRows.map((problem) => ({
+            source: problem.source,
+            error: problem.error,
+            updatedAt: problem.updated_at?.toISOString() ?? null,
+          })),
+        ),
+      };
+    }),
+    handle(news.api.refresh, async (_input, db) => {
+      await collect(db);
+      return { refreshed: true };
     }),
     handle(news.api.headlines, async (input, db) => {
       const filters = normalizeFilters(input.topic, input.source, input.search, input.savedOnly, input.hideRead);
