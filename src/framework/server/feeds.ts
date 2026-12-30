@@ -9,7 +9,7 @@ const MAX_TITLE = 300;
 /** The message is short and safe to show on the page. */
 export class FeedError extends Error {}
 
-export type Entry = { title: string; url: string; publishedAt: Date | null; announceType: string | null };
+export type Entry = { title: string; url: string; publishedAt: Date | null; announceType: string | null; description: string | null };
 
 /** Downloads text. Refuses redirects, so a listed address can't lead somewhere that isn't listed. */
 export async function fetchText(url: string): Promise<string> {
@@ -101,6 +101,6 @@ export function parseFeed(xml: string): Entry[] {
     const url = webLink(linkOf(item));
     if (title === '' || url === null) return [];
     const date = new Date(textOf(item, 'pubDate', 'published', 'updated', 'dc:date') ?? '');
-    return [{ title, url, publishedAt: Number.isNaN(date.getTime()) ? null : date, announceType: textOf(item, 'arxiv:announce_type') }];
+    return [{ title, url, publishedAt: Number.isNaN(date.getTime()) ? null : date, announceType: textOf(item, 'arxiv:announce_type'), description: cleanTitle(textOf(item, 'description', 'summary', 'content') ?? '', true) || null }];
   });
 }

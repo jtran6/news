@@ -1,7 +1,7 @@
 // Sample feeds for scenarios, which have no internet. The app downloads them over HTTP from here, as it does real ones.
 import { createServer } from 'node:http';
 
-type Sample = { title: string; url: string; hoursAgo: number; replaced?: boolean };
+type Sample = { title: string; url: string; hoursAgo: number; replaced?: boolean; description?: string };
 type Published = Sample & { date: string };
 
 /** The date is set once, as in a real feed. */
@@ -15,12 +15,12 @@ const story = (title: string, hoursAgo: number): Sample => ({
 
 /** Two stories are left out by the collector: "A history of bread" and "Bird songs of the Alps". */
 const START: Record<string, Sample[]> = {
-  openai: [story('OpenAI opens a new lab', 1)],
+  openai: [{ ...story('OpenAI opens a new lab', 1), description: '<p>The lab opens in <b>May</b>. It studies small models. A third sentence follows.</p>' }],
   'hacker-news': [story('Show HN: A tiny LLM in your terminal', 2), story('A history of bread', 2)],
   vllm: [story('v9.1.0', 3)],
   'arxiv-cl': [story('Faster inference with smaller caches', 4), story('Bird songs of the Alps', 4)],
   deepmind: [story('DeepMind maps the ocean floor', 5)],
-  'simon-willison': [story('Notes on prompt caching', 6)],
+  'simon-willison': [{ ...story('Notes on prompt caching', 6), description: 'Caching saves money' }],
   'llama-cpp': [story('b9000', 7)],
   'arxiv-ai': [story('Agents that test their own code', 8), { ...story('Agents from last year', 8), replaced: true }],
   'google-research': [story('A better weather model', 9)],
@@ -38,6 +38,8 @@ const START: Record<string, Sample[]> = {
   'kiro-blog': [],
   'aws-ml': [],
   'aws-devops': [],
+  // Not one of the app's sources: a feed that a person can add, at `${feeds.url}/my-feed`.
+  'my-feed': [story('A story from my own feed', 1)],
 };
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
@@ -47,15 +49,15 @@ function write(source: string, stories: Published[]): string {
     return JSON.stringify({ hits: stories.map(({ title, url, date }, index) => ({ objectID: String(index), title, url, created_at: date })) });
   }
   const items = stories.map(
-    ({ title, url, date, replaced }) =>
-      `<item><title>${escape(title)}</title><link>${escape(url)}</link><pubDate>${date}</pubDate><arxiv:announce_type>${replaced ? 'replace' : 'new'}</arxiv:announce_type></item>`,
+    ({ title, url, date, replaced, description }) =>
+      `<item><title>${escape(title)}</title><link>${escape(url)}</link><pubDate>${date}</pubDate>${description === undefined ? '' : `<description>${escape(description)}</description>`}<arxiv:announce_type>${replaced ? 'replace' : 'new'}</arxiv:announce_type></item>`,
   );
   return `<?xml version="1.0"?><rss version="2.0" xmlns:arxiv="http://arxiv.org/schemas/atom"><channel><title>${source}</title>${items.join('')}</channel></rss>`;
 }
 
 export type Feeds = {
   /** Adds a story to a source, such as 'openai'. The app sees it the next time it collects. */
-  publish(source: string, story: { title: string; url?: string; hoursAgo?: number }): void;
+  publish(source: string, story: { title: string; url?: string; hoursAgo?: number; description?: string }): void;
   /** Gives a story a new address, as websites sometimes do. */
   move(source: string, title: string, url: string): void;
   /** Makes a source answer with an error from now on. */
@@ -83,9 +85,9 @@ export async function startFeeds(): Promise<Feeds & { url: string; stop(): Promi
   if (address === null || typeof address === 'string') throw new Error('The sample feeds did not start');
   return {
     url: `http://127.0.0.1:${address.port}`,
-    publish: (source, { title, url, hoursAgo = 0 }) => {
+    publish: (source, { title, url, hoursAgo = 0, description }) => {
       const sample = story(title, hoursAgo);
-      known(source).push(publishNow({ ...sample, url: url ?? sample.url }));
+      known(source).push(publishNow({ ...sample, url: url ?? sample.url, ...(description === undefined ? {} : { description }) }));
     },
     move: (source, title, url) => {
       const found = known(source).find((each) => each.title === title);

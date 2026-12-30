@@ -36,7 +36,7 @@ function parseHackerNews(text: string): Entry[] {
     const url = webLink(hit.url ?? '') ?? webLink(`https://news.ycombinator.com/item?id=${encodeURIComponent(hit.objectID)}`);
     if (title === '' || url === null) return [];
     const date = new Date(hit.created_at);
-    return [{ title, url, publishedAt: Number.isNaN(date.getTime()) ? null : date, announceType: null }];
+    return [{ title, url, publishedAt: Number.isNaN(date.getTime()) ? null : date, announceType: null, description: null }];
   });
 }
 

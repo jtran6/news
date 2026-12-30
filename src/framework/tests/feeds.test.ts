@@ -12,7 +12,7 @@ test('reads RSS', () => {
     '<item><title><![CDATA[Fast & small]]></title><link>https://a.example/1</link><pubDate>Tue, 29 Dec 2026 06:27:20 GMT</pubDate><arxiv:announce_type>new</arxiv:announce_type></item>',
   );
   expect(parseFeed(xml)).toEqual([
-    { title: 'Fast & small', url: 'https://a.example/1', publishedAt: new Date('2026-12-29T06:27:20Z'), announceType: 'new' },
+    { title: 'Fast & small', url: 'https://a.example/1', publishedAt: new Date('2026-12-29T06:27:20Z'), announceType: 'new', description: null },
   ]);
 });
 
@@ -20,13 +20,13 @@ test('reads Atom, choosing the page and the first published date', () => {
   const xml = `<feed xmlns="http://www.w3.org/2005/Atom"><entry><title type="html">&lt;b&gt;v1&lt;/b&gt; &amp;amp; more</title>
     <link rel="self" href="https://a.example/feed"/><link href="https://a.example/v1"/>
     <updated>2026-12-29T10:00:00Z</updated><published>2026-12-28T10:00:00Z</published></entry></feed>`;
-  expect(parseFeed(xml)).toEqual([{ title: 'v1 & more', url: 'https://a.example/v1', publishedAt: new Date('2026-12-28T10:00:00Z'), announceType: null }]);
+  expect(parseFeed(xml)).toEqual([{ title: 'v1 & more', url: 'https://a.example/v1', publishedAt: new Date('2026-12-28T10:00:00Z'), announceType: null, description: null }]);
 });
 
 test('leaves out entries with an unsafe link or no title, and survives a bad date', () => {
   const xml = rss(`<item><title>bad</title><link>javascript:alert(1)</link></item><item><link>https://a.example/2</link></item>
     <item><title>ok</title><link>https://a.example/3</link><pubDate>soon</pubDate></item>`);
-  expect(parseFeed(xml)).toEqual([{ title: 'ok', url: 'https://a.example/3', publishedAt: null, announceType: null }]);
+  expect(parseFeed(xml)).toEqual([{ title: 'ok', url: 'https://a.example/3', publishedAt: null, announceType: null, description: null }]);
 });
 
 test('refuses anything that is not a feed', () => {
@@ -59,4 +59,13 @@ test('downloads refuse errors, redirects and huge answers', async () => {
   await expect(answer(new Response(new Uint8Array(5_000_001)))).rejects.toThrow('too much');
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
   await expect(fetchText('https://a.example/')).rejects.toThrow('Could not be reached');
+});
+
+test('a description becomes one line of plain text, wherever the feed keeps it', () => {
+  const rss = (body: string) => `<rss><channel><item><title>x</title><link>https://a.example/1</link>${body}</item></channel></rss>`;
+  const atom = '<feed><entry><title>x</title><link href="https://a.example/1"/><summary type="html">Short &amp;amp; sweet</summary></entry></feed>';
+  expect(parseFeed(rss('<description><![CDATA[<p>One.</p>\n<p>Two &amp; three.</p>]]></description>'))[0]?.description).toBe('One. Two & three.');
+  expect(parseFeed(rss('<description>  </description>'))[0]?.description).toBeNull();
+  expect(parseFeed(atom)[0]?.description).toBe('Short & sweet');
+  expect([...(parseFeed(rss(`<description>${'a'.repeat(900)}</description>`))[0]?.description ?? '')]).toHaveLength(300);
 });

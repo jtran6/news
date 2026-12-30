@@ -22,6 +22,10 @@ Follow `src/features/news` when adding anything.
 
 - `server/collect.ts` visits every source at startup and every 30 minutes. `collect(db)` does it right away.
 - Table `stories`: `id`, `source`, `title`, `url`, `published_at`. Newest first is `order by published_at desc, id desc`.
+- `parseFeed` in `src/framework/server/feeds.ts` gives each entry a `description`: plain text, at most 300 characters, or null.
+- Everything is on `/news`. A second page is an address such as `/news?page=top`: choose it in `NewsPage` from `window.location.search`,
+  before any other hook, by returning one component or another. Link to it with a plain `<a href>`.
+- `client/news-page.tsx` is long. Put a new part in its own file in `client/`, and its rules as pure functions in `shared/` with unit tests.
 - A story that moves to a new address keeps its row. llama.cpp publishes many builds a day, so only its newest is stored.
 - Table `source_checks`: `source`, `checked_at`, `updated_at` (last success, or null), `error` (null when it works).
 - `shared/sources.ts` has each source's `id`, `name` and `topic`. The tables store the `id`; show the `name`.
@@ -50,7 +54,10 @@ Follow `src/features/news` when adding anything.
   Check a link's `href`; clicking it fails without internet.
 - The coding agent and AWS sources (`claude-code`, `opencode`, `qwen-code`, `antigravity`, `grok-build`, `amp`, `cursor`, `kiro`, `kiro-blog`,
   `aws-ml`, `aws-devops`) start without stories, so the page says `12 stories from 23 sources`.
-- Change the samples with the `feeds` fixture: `feeds.publish('openai', { title, hoursAgo })`, `feeds.move('openai', title, url)`,
+- Two samples have a description: `OpenAI opens a new lab` has `<p>The lab opens in <b>May</b>. It studies small models. A third sentence follows.</p>`
+  and `Notes on prompt caching` has `Caching saves money`. The others have none.
+- The sample feeds also serve `${feeds.url}/my-feed`, which is not one of the app's sources. It holds `A story from my own feed`, 1 hour old.
+- Change the samples with the `feeds` fixture: `feeds.publish('openai', { title, hoursAgo, url, description })`, `feeds.move('openai', title, url)`,
   `feeds.fail('openai')` and `feeds.recover('openai')`, using source ids. The app sees the change when it next collects, for example after `app.restart()`.
 - Pass values to SQL as `$1`, `$2`, never inside the string.
 
