@@ -71,10 +71,11 @@ async function store(source: Source, found: Found[], db: Db): Promise<void> {
   );
   await db.run(`insert into stories (source, title, url, published_at) select $1, found.* from ${list} on conflict (url) do nothing`, values);
   if (NEWEST_ONLY.has(source.id) && found.length > 0) {
-    // A saved story is never deleted, even when a newer build arrives.
+    // A saved or read story is never deleted, even when a newer build arrives.
     await db.run(
       `delete from stories where source = $1 and url <> all($2::text[])
-         and not exists (select from saved_stories where saved_stories.story_id = stories.id)`,
+         and not exists (select from saved_stories where saved_stories.story_id = stories.id)
+         and not exists (select from read_stories where read_stories.story_id = stories.id)`,
       [source.id, found.map(({ url }) => url)],
     );
   }

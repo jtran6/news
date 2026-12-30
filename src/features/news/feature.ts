@@ -14,6 +14,7 @@ export const news = defineFeature({
         source: z.string(),
         search: z.string().max(MAX_SEARCH_LENGTH),
         savedOnly: z.boolean(),
+        hideRead: z.boolean(),
       }),
       output: z.object({
         headlines: z.array(
@@ -24,6 +25,7 @@ export const news = defineFeature({
             url: z.string(),
             publishedAt: z.string(),
             saved: z.boolean(),
+            read: z.boolean(),
           }),
         ),
       }),
@@ -31,6 +33,10 @@ export const news = defineFeature({
     setSaved: action('/api/news/saved', {
       input: z.object({ storyId: z.number().int(), saved: z.boolean() }),
       output: z.object({ saved: z.boolean() }),
+    }),
+    setRead: action('/api/news/read', {
+      input: z.object({ storyId: z.number().int(), read: z.boolean() }),
+      output: z.object({ read: z.boolean() }),
     }),
   },
 });

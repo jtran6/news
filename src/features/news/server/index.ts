@@ -40,6 +40,14 @@ export default defineServer(news, {
           saved_at timestamptz not null default now()
         )`,
     },
+    {
+      id: '004-read-stories',
+      sql: `
+        create table read_stories (
+          story_id integer primary key references stories(id) on delete cascade,
+          read_at timestamptz not null default now()
+        )`,
+    },
   ],
   routes: [
     handle(news.api.summary, async (_input, db) => {
@@ -48,13 +56,14 @@ export default defineServer(news, {
       return row;
     }),
     handle(news.api.headlines, async (input, db) => {
-      const filters = normalizeFilters(input.topic, input.source, input.search, input.savedOnly);
+      const filters = normalizeFilters(input.topic, input.source, input.search, input.savedOnly, input.hideRead);
       const ids = matchingSourceIds(filters);
       if (ids.length === 0) return { headlines: [] };
       const words = searchWords(filters.search);
       const conditions = words.map((_, index) => `lower(stories.title) like $${index + 3} escape '!'`).join(' and ');
       let where = 'stories.source = ANY($1::text[])';
       if (filters.savedOnly) where += ' and saved_stories.story_id is not null';
+      if (filters.hideRead) where += ' and read_stories.story_id is null';
       if (conditions !== '') where += ` and ${conditions}`;
       const rows = await db.rows(
         z.object({
@@ -64,23 +73,27 @@ export default defineServer(news, {
           url: z.string(),
           published_at: z.date(),
           saved: z.boolean(),
+          read: z.boolean(),
         }),
         `select stories.id, stories.source, stories.title, stories.url, stories.published_at,
-                saved_stories.story_id is not null as saved
+                saved_stories.story_id is not null as saved,
+                read_stories.story_id is not null as "read"
            from stories
            left join saved_stories on saved_stories.story_id = stories.id
+           left join read_stories on read_stories.story_id = stories.id
           where ${where}
           order by stories.published_at desc, stories.id desc limit $2`,
         [ids, HEADLINE_LIMIT, ...words.map(searchLikePattern)],
       );
       return {
-        headlines: rows.map(({ id, source, title, url, published_at, saved }) => ({
+        headlines: rows.map(({ id, source, title, url, published_at, saved, read }) => ({
           id,
           source,
           title,
           url,
           publishedAt: published_at.toISOString(),
           saved,
+          read,
         })),
       };
     }),
@@ -95,6 +108,18 @@ export default defineServer(news, {
         await db.run('delete from saved_stories where story_id = $1', [input.storyId]);
       }
       return { saved: input.saved };
+    }),
+    handle(news.api.setRead, async (input, db) => {
+      const [story] = await db.rows(z.object({ id: z.number().int() }), 'select id from stories where id = $1', [
+        input.storyId,
+      ]);
+      if (!story) throw new UserError('Story not found', 404);
+      if (input.read) {
+        await db.run('insert into read_stories (story_id) values ($1) on conflict (story_id) do nothing', [input.storyId]);
+      } else {
+        await db.run('delete from read_stories where story_id = $1', [input.storyId]);
+      }
+      return { read: input.read };
     }),
   ],
   jobs: [{ everyMinutes: 30, run: collect }],

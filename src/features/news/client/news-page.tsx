@@ -23,6 +23,7 @@ export function NewsPage() {
   const summary = useQuery(news.api.summary, {});
   const headlines = useQuery(news.api.headlines, filters);
   const setSaved = useAction(news.api.setSaved);
+  const setRead = useAction(news.api.setRead);
   // New stories arrive in the background, so look again now and then.
   const refresh = () => {
     summary.reload();
@@ -83,8 +84,12 @@ export function NewsPage() {
         <button type="button" aria-pressed={filters.savedOnly} onClick={() => updateFilters({ ...filters, savedOnly: !filters.savedOnly })}>
           Saved only
         </button>
+        <button type="button" aria-pressed={filters.hideRead} onClick={() => updateFilters({ ...filters, hideRead: !filters.hideRead })}>
+          Hide read
+        </button>
       </div>
       {setSaved.error && <p role="alert">{setSaved.error}</p>}
+      {setRead.error && <p role="alert">{setRead.error}</p>}
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
       {headlines.status === 'ready' && (
         <>
@@ -94,6 +99,8 @@ export function NewsPage() {
               <p>No headlines found for "{filters.search}".</p>
             ) : filters.savedOnly ? (
               <p>No saved stories match these filters.</p>
+            ) : filters.hideRead ? (
+              <p>No unread stories match these filters.</p>
             ) : (
               <p>No stories match these filters.</p>
             ))}
@@ -101,8 +108,17 @@ export function NewsPage() {
             {headlines.data.headlines.map((headline) => {
               const source = sourceById(headline.source);
               return (
-                <li key={headline.id}>
-                  <a href={headline.url} target="_blank" rel="noreferrer">
+                <li key={headline.id} className={headline.read ? 'read' : undefined}>
+                  <a
+                    href={headline.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => {
+                      if (!headline.read) {
+                        void setRead.run({ storyId: headline.id, read: true });
+                      }
+                    }}
+                  >
                     {headline.title}
                   </a>
                   <p className="meta">
@@ -114,6 +130,16 @@ export function NewsPage() {
                     )}
                     <span>{formatAge(new Date(headline.publishedAt), now)}</span>
                   </p>
+                  <button
+                    type="button"
+                    aria-label={`Read ${headline.title}`}
+                    aria-pressed={headline.read}
+                    onClick={() => {
+                      void setRead.run({ storyId: headline.id, read: !headline.read });
+                    }}
+                  >
+                    {headline.read ? 'Read' : 'Mark read'}
+                  </button>
                   <button
                     type="button"
                     aria-label={`Save ${headline.title}`}
