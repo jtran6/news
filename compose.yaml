@@ -1,0 +1,17 @@
+# The database for running the app without Nivo. It has no password, so it only accepts connections from this computer.
+services:
+  database:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: app
+      POSTGRES_DB: news
+      POSTGRES_HOST_AUTH_METHOD: trust
+    ports: ['127.0.0.1:5433:5432']
+    volumes: ['database:/var/lib/postgresql']
+    healthcheck:
+      test: pg_isready -U app -d news
+      interval: 1s
+      retries: 30
+
+volumes:
+  database:

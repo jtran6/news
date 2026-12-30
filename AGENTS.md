@@ -1,6 +1,6 @@
 # Working in this project
 
-A news page for one AI engineer. It collects stories from twelve sources and shows them on one page.
+A news page for one AI engineer. It collects stories from the sources in `shared/sources.ts` and shows them on one page.
 
 A web app: React in the browser, Node.js on the server, PostgreSQL for data, strict TypeScript throughout.
 You edit files. You can't run commands: the checks run after you finish, and any errors come back to you.
