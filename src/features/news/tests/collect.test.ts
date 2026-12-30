@@ -40,6 +40,17 @@ test('the Kiro changelog names Kiro, and its blog keeps its own titles', () => {
   expect(titles(read('kiro-blog', rss({ title: 'Introducing the validation agent' })))).toEqual(['Introducing the validation agent']);
 });
 
+test('Qwen Code keeps full releases only', () => {
+  const others = ['Release v0.34.0-nightly.20261230.e1193db4', 'Release v0.34.1-preview.0', 'SDK TypeScript Release v0.1.65', 'Qwen Code Desktop v0.35.0'];
+  const text = rss({ title: 'Release v0.35.0' }, ...others.map((title) => ({ title })));
+  expect(titles(read('qwen-code', text))).toEqual(['Qwen Code Release v0.35.0']);
+});
+
+test('only the newest Claude Code release is kept', () => {
+  const text = rss({ title: 'v2.1.357', date: '2026-12-28T10:00:00Z' }, { title: 'v2.1.358', date: '2026-12-29T10:00:00Z' });
+  expect(titles(read('claude-code', text))).toEqual(['Claude Code v2.1.358']);
+});
+
 test('AWS blogs keep posts about AI agents', () => {
   const text = rss({ title: 'Secure MCP integrations on AWS' }, { title: 'CloudFormation now supports stack aliases' }, { title: 'A review pipeline for AI coding agents' });
   for (const id of ['aws-ml', 'aws-devops'] as const) expect(titles(read(id, text))).toEqual(['Secure MCP integrations on AWS', 'A review pipeline for AI coding agents']);

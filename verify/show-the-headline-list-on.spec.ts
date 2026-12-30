@@ -2,7 +2,7 @@ import { expect, test } from '../rules/scenario.ts';
 
 test('headlines are listed newest first under the story count', async ({ page }) => {
   await page.goto('/news');
-  const count = page.getByText('12 stories from 16 sources');
+  const count = page.getByText('12 stories from 23 sources');
   await expect(count).toBeVisible();
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   await expect(headlines).toBeVisible();
@@ -48,7 +48,7 @@ test('headlines are listed newest first under the story count', async ({ page })
 
 test('headline ages show just now, hours and days', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   feeds.publish('openai', { title: 'Fresh story', hoursAgo: 0 });
   feeds.publish('deepmind', { title: 'Story from three hours ago', hoursAgo: 3 });
@@ -56,7 +56,7 @@ test('headline ages show just now, hours and days', async ({ page, app, feeds })
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('15 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('15 stories from 23 sources')).toBeVisible();
   const items = page.getByRole('list', { name: 'Headlines', exact: true }).getByRole('listitem');
   await expect(items).toHaveCount(15);
   await expect(items.nth(0)).toContainText('Fresh story');
@@ -82,7 +82,7 @@ test('headline ages show just now, hours and days', async ({ page, app, feeds })
 
 test('headlines with HTML are shown as plain text', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   feeds.publish('openai', {
     title: '<b>Breaking</b> news from the lab',
@@ -92,7 +92,7 @@ test('headlines with HTML are shown as plain text', async ({ page, app, feeds })
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 23 sources')).toBeVisible();
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const item = headlines.getByRole('listitem').filter({ hasText: '<b>Breaking</b> news from the lab' });
   await expect(item).toHaveCount(1);
@@ -108,7 +108,7 @@ test('headlines with HTML are shown as plain text', async ({ page, app, feeds })
 
 test('only the newest 200 headlines are listed', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   for (let i = 1; i <= 201; i++) {
     feeds.publish('openai', { title: `Headline number ${i}`, hoursAgo: 0 });
@@ -116,7 +116,7 @@ test('only the newest 200 headlines are listed', async ({ page, app, feeds }) =>
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('213 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('213 stories from 23 sources')).toBeVisible();
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
   await expect(items).toHaveCount(200);

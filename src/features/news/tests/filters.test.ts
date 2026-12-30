@@ -45,22 +45,29 @@ test('a known source from another topic is kept so it matches nothing', () => {
 });
 
 test('sources for a topic are listed by name', () => {
-  expect(sourcesForTopic('All')).toHaveLength(16);
+  expect(sourcesForTopic('All')).toHaveLength(23);
   expect(sourcesForTopic('Labs').map(({ name }) => name)).toEqual(['Google DeepMind', 'Google Research', 'Hugging Face', 'OpenAI']);
-  expect(sourcesForTopic('Tools').map(({ name }) => name)).toEqual(['AWS DevOps', 'AWS Machine Learning', 'Kiro', 'Kiro blog', 'llama.cpp', 'MLX', 'vLLM']);
+  expect(sourcesForTopic('Tools').map(({ name }) => name)).toEqual(['Amp', 'Antigravity', 'AWS DevOps', 'AWS Machine Learning', 'Claude Code', 'Cursor', 'Grok Build', 'Kiro', 'Kiro blog', 'llama.cpp', 'MLX', 'OpenCode', 'Qwen Code', 'vLLM']);
   expect(sourcesForTopic('Community').map(({ name }) => name)).toEqual(['Hacker News', 'Latent Space', 'Simon Willison']);
   expect(sourcesForTopic('Papers').map(({ name }) => name)).toEqual(['arXiv cs.AI', 'arXiv cs.CL']);
 });
 
 test('matching source ids follow both choices', () => {
-  expect(matchingSourceIds({ topic: 'All', source: 'All', search: '', savedOnly: false, hideRead: false })).toHaveLength(16);
+  expect(matchingSourceIds({ topic: 'All', source: 'All', search: '', savedOnly: false, hideRead: false })).toHaveLength(23);
   expect(matchingSourceIds({ topic: 'Tools', source: 'All', search: '', savedOnly: false, hideRead: false }).sort()).toEqual([
+    'amp',
+    'antigravity',
     'aws-devops',
     'aws-ml',
+    'claude-code',
+    'cursor',
+    'grok-build',
     'kiro',
     'kiro-blog',
     'llama-cpp',
     'mlx',
+    'opencode',
+    'qwen-code',
     'vllm',
   ]);
   expect(matchingSourceIds({ topic: 'All', source: 'arxiv-ai', search: '', savedOnly: false, hideRead: false })).toEqual(['arxiv-ai']);

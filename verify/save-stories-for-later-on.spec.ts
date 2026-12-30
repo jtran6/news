@@ -2,7 +2,7 @@ import { expect, test } from '../rules/scenario.ts';
 
 test('a story can be saved and unsaved with its Save button', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -20,7 +20,7 @@ test('a story can be saved and unsaved with its Save button', async ({ page }) =
   await openaiSave.click();
   await expect(openaiSave).toHaveText('Saved');
   await expect(openaiSave).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
   await expect(items).toHaveCount(12);
 
   await page.reload();
@@ -34,7 +34,7 @@ test('a story can be saved and unsaved with its Save button', async ({ page }) =
 
 test('Saved only filters with topic, source and search and survives a reload', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -47,7 +47,7 @@ test('Saved only filters with topic, source and search and survives a reload', a
     await saveButton(title).click();
     await expect(saveButton(title)).toHaveAttribute('aria-pressed', 'true');
   }
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   await page.getByRole('button', { name: 'Labs', exact: true }).click();
   await expect(items).toHaveCount(4);
@@ -89,7 +89,7 @@ test('Saved only filters with topic, source and search and survives a reload', a
   await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(search).toHaveValue('prompt');
   await expect(items).toHaveCount(1);
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   await search.fill('open');
   await expect(savedOnly).toHaveAttribute('aria-pressed', 'true');
@@ -106,7 +106,7 @@ test('Saved only filters with topic, source and search and survives a reload', a
 
 test('Saved only shows the right empty message and unsaving removes a story from the list', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -127,7 +127,7 @@ test('Saved only shows the right empty message and unsaving removes a story from
   await expect(savedOnly).toHaveAttribute('aria-pressed', 'true');
   await expect(items).toHaveCount(0);
   await expect(page.getByText('No headlines found for "zzzz".')).toBeVisible();
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   await search.fill('');
   await expect(items).toHaveCount(2);
@@ -141,7 +141,7 @@ test('Saved only shows the right empty message and unsaving removes a story from
   await expect(items).toHaveCount(0);
   await expect(savedOnly).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByText('No saved stories match these filters.')).toBeVisible();
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   await savedOnly.click();
   await expect(savedOnly).toHaveAttribute('aria-pressed', 'false');
@@ -150,7 +150,7 @@ test('Saved only shows the right empty message and unsaving removes a story from
 
 test('saved stories survive a restart and a saved llama.cpp build is kept when a newer one arrives', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const saveButton = (title: string) => headlines.getByRole('button', { name: `Save ${title}`, exact: true });
@@ -162,7 +162,7 @@ test('saved stories survive a restart and a saved llama.cpp build is kept when a
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
   await expect(page.getByRole('link', { name: /^llama\.cpp/ })).toHaveText(['llama.cpp b9001']);
   await expect(saveButton('OpenAI opens a new lab')).toHaveAttribute('aria-pressed', 'true');
 
@@ -174,7 +174,7 @@ test('saved stories survive a restart and a saved llama.cpp build is kept when a
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 23 sources')).toBeVisible();
   await expect(page.getByRole('link', { name: /^llama\.cpp/ })).toHaveText(['llama.cpp b9002', 'llama.cpp b9001']);
   await expect(saveButton('llama.cpp b9001')).toHaveAttribute('aria-pressed', 'true');
   await expect(saveButton('llama.cpp b9001')).toHaveText('Saved');

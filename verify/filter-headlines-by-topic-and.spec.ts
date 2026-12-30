@@ -12,7 +12,7 @@ function changedParam(before: string, after: string): string {
 
 test('topic buttons and the source menu filter headlines between the count and the list', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const allButton = page.getByRole('button', { name: 'All', exact: true });
   const labsButton = page.getByRole('button', { name: 'Labs', exact: true });
@@ -32,14 +32,14 @@ test('topic buttons and the source menu filter headlines between the count and t
 
   const source = page.getByLabel('Source', { exact: true });
   await expect(source).toBeVisible();
-  await expect(source.locator('option')).toHaveCount(17);
+  await expect(source.locator('option')).toHaveCount(24);
   await expect(source.locator('option').first()).toHaveText('All sources');
   await expect(source.locator('option', { hasText: 'OpenAI' })).toHaveCount(1);
   await expect(source.locator('option', { hasText: 'arXiv cs.AI' })).toHaveCount(1);
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   await expect(headlines).toBeVisible();
-  const countBox = await page.getByText('12 stories from 16 sources').boundingBox();
+  const countBox = await page.getByText('12 stories from 23 sources').boundingBox();
   const filterBox = await allButton.boundingBox();
   const listBox = await headlines.boundingBox();
   if (countBox === null || filterBox === null || listBox === null) {
@@ -54,7 +54,7 @@ test('topic buttons and the source menu filter headlines between the count and t
   await labsButton.click();
   await expect(labsButton).toHaveAttribute('aria-pressed', 'true');
   await expect(allButton).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
   await expect(items).toHaveCount(4);
   for (const title of ['OpenAI opens a new lab', 'DeepMind maps the ocean floor', 'A better weather model', 'Open datasets for robots']) {
     await expect(items.filter({ hasText: title })).toHaveCount(1);
@@ -78,7 +78,7 @@ test('topic buttons and the source menu filter headlines between the count and t
   await expect(toolsButton).toHaveAttribute('aria-pressed', 'true');
   await expect(labsButton).toHaveAttribute('aria-pressed', 'false');
   await expect(source.locator('option:checked')).toHaveText('All sources');
-  await expect(source.locator('option')).toHaveCount(8);
+  await expect(source.locator('option')).toHaveCount(15);
   await expect(source.locator('option').first()).toHaveText('All sources');
   for (const name of ['MLX', 'llama.cpp', 'vLLM']) {
     await expect(source.locator('option', { hasText: name })).toHaveCount(1);
@@ -91,7 +91,7 @@ test('topic buttons and the source menu filter headlines between the count and t
 
 test('filters are kept in the address after a reload and unknown values fall back to All', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const papersButton = page.getByRole('button', { name: 'Papers', exact: true });
   const source = page.getByLabel('Source', { exact: true });
@@ -110,20 +110,20 @@ test('filters are kept in the address after a reload and unknown values fall bac
   await expect(source.locator('option:checked')).toHaveText('arXiv cs.AI');
   await expect(items).toHaveCount(1);
   await expect(items.nth(0)).toContainText('Agents that test their own code');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const unknown = new URL(page.url());
   for (const key of [...unknown.searchParams.keys()]) unknown.searchParams.set(key, 'No such value');
   await page.goto(unknown.toString());
   await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(source.locator('option:checked')).toHaveText('All sources');
-  await expect(source.locator('option')).toHaveCount(17);
+  await expect(source.locator('option')).toHaveCount(24);
   await expect(items).toHaveCount(12);
 });
 
 test('filtering happens before the newest 200 are taken', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   for (let i = 1; i <= 201; i++) {
     feeds.publish('vllm', { title: `Tool story number ${i}`, hoursAgo: 0 });
@@ -131,7 +131,7 @@ test('filtering happens before the newest 200 are taken', async ({ page, app, fe
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('213 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('213 stories from 23 sources')).toBeVisible();
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
   await expect(items).toHaveCount(200);
@@ -140,7 +140,7 @@ test('filtering happens before the newest 200 are taken', async ({ page, app, fe
 
   await page.getByRole('button', { name: 'Labs', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Labs', exact: true })).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('213 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('213 stories from 23 sources')).toBeVisible();
   await expect(items).toHaveCount(4);
   for (const title of ['OpenAI opens a new lab', 'DeepMind maps the ocean floor', 'A better weather model', 'Open datasets for robots']) {
     await expect(items.filter({ hasText: title })).toHaveCount(1);
@@ -149,7 +149,7 @@ test('filtering happens before the newest 200 are taken', async ({ page, app, fe
 
 test('a topic with a source from another topic shows no matching stories', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
 
   const source = page.getByLabel('Source', { exact: true });
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
@@ -179,6 +179,6 @@ test('a topic with a source from another topic shows no matching stories', async
   await page.goto(mismatched.toString());
 
   await expect(page.getByText('No stories match these filters.')).toBeVisible();
-  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 23 sources')).toBeVisible();
   await expect(headlines.getByRole('listitem')).toHaveCount(0);
 });

@@ -6,10 +6,12 @@ import { type Source, type SourceId, SOURCES } from '../shared/sources.ts';
 import { addressOf } from './addresses.ts';
 
 const MAX_AGE = 30 * 86_400_000;
-/** These publish several builds a day, so only the newest is worth showing. */
-const NEWEST_ONLY: ReadonlySet<SourceId> = new Set<SourceId>(['llama-cpp']);
+/** These publish a build most days or more often, so only the newest is worth showing. */
+const NEWEST_ONLY: ReadonlySet<SourceId> = new Set<SourceId>(['llama-cpp', 'claude-code']);
 /** Their titles are often only a version number or the part that changed. */
-const NAME_FIRST: ReadonlySet<SourceId> = new Set<SourceId>(['vllm', 'llama-cpp', 'mlx', 'kiro']);
+const NAME_FIRST: ReadonlySet<SourceId> = new Set<SourceId>(['vllm', 'llama-cpp', 'mlx', 'claude-code', 'qwen-code', 'kiro']);
+/** Qwen Code also lists nightly builds, previews and its SDK. */
+const QWEN_RELEASE = /^Release v\d+\.\d+\.\d+$/;
 const AWS: ReadonlySet<SourceId> = new Set<SourceId>(['aws-ml', 'aws-devops']);
 const aboutAi = matcher(HACKER_NEWS_WORDS);
 const aboutAgents = matcher(AWS_WORDS);
@@ -44,6 +46,7 @@ type Found = { title: string; url: string; publishedAt: Date };
 export function readSource(source: Source, text: string, now: Date): Found[] {
   let entries = source.id === 'hacker-news' ? parseHackerNews(text) : parseFeed(text);
   if (source.id === 'hacker-news') entries = entries.filter(({ title }) => aboutAi(title));
+  if (source.id === 'qwen-code') entries = entries.filter(({ title }) => QWEN_RELEASE.test(title));
   if (AWS.has(source.id)) entries = entries.filter(({ title }) => aboutAgents(title));
   // arXiv lists new versions of old papers again; those aren't news.
   if (source.topic === 'Papers') entries = entries.filter(({ title, announceType }) => !announceType?.startsWith('replace') && usefulPaper(title));
