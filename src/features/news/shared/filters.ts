@@ -2,8 +2,9 @@ import { SOURCES, TOPICS, type Source, type SourceId, type Topic } from './sourc
 
 export type TopicFilter = 'All' | Topic;
 export type SourceFilter = 'All' | SourceId;
+export type NewsView = 'headlines' | 'topics';
 
-export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter; search: string; savedOnly: boolean; hideRead: boolean };
+export type HeadlineFilters = { topic: TopicFilter; source: SourceFilter; search: string; savedOnly: boolean; hideRead: boolean; view: NewsView };
 
 export const MAX_SEARCH_LENGTH = 100;
 
@@ -43,13 +44,14 @@ function findSourceFilter(value: string): SourceFilter | undefined {
   return undefined;
 }
 
-/** Unknown topics and sources count as "All" and "All sources". A known source from another topic is kept, so it matches nothing. */
+/** Unknown topics and sources count as "All" and "All sources". A known source from another topic is kept, so it matches nothing. An unknown view counts as the headlines view. */
 export function normalizeFilters(
   topic: string,
   source: string,
   search = '',
   savedOnly = false,
   hideRead = false,
+  view = 'headlines',
 ): HeadlineFilters {
   return {
     topic: findTopicFilter(topic) ?? 'All',
@@ -57,6 +59,7 @@ export function normalizeFilters(
     search: normalizeSearch(search),
     savedOnly,
     hideRead,
+    view: view === 'topics' ? 'topics' : 'headlines',
   };
 }
 
@@ -64,7 +67,7 @@ function parseFlag(value: string | null): boolean {
   return value === 'true' || value === '1';
 }
 
-/** Reads the topic, source, search, saved-only and hide-read choices from a page address. Missing or unknown values count as "All" and "All sources", and saved-only and hide-read count as off. */
+/** Reads the topic, source, search, saved-only, hide-read and view choices from a page address. Missing or unknown values count as "All" and "All sources", and saved-only and hide-read count as off. A missing or unknown view counts as the headlines view. */
 export function parseFilters(search: string): HeadlineFilters {
   const params = new URLSearchParams(search);
   return normalizeFilters(
@@ -73,6 +76,7 @@ export function parseFilters(search: string): HeadlineFilters {
     params.get('search') ?? '',
     parseFlag(params.get('savedOnly')),
     parseFlag(params.get('hideRead')),
+    params.get('view') ?? '',
   );
 }
 
@@ -81,7 +85,7 @@ export function parseSourceFilter(value: string): SourceFilter {
   return findSourceFilter(value) ?? 'All';
 }
 
-/** Writes the filters into a page address, topic first, then source, then search, then saved-only, then hide-read. Empty or whitespace-only search is left out, and saved-only and hide-read are left out when they are off. */
+/** Writes the filters into a page address, topic first, then source, then search, then saved-only, then hide-read, then view. Empty or whitespace-only search is left out, saved-only and hide-read are left out when they are off, and the view is left out when it is the headlines view. */
 export function serializeFilters(filters: HeadlineFilters): string {
   const params = new URLSearchParams();
   params.set('topic', filters.topic);
@@ -89,6 +93,7 @@ export function serializeFilters(filters: HeadlineFilters): string {
   if (filters.search.trim() !== '') params.set('search', filters.search);
   if (filters.savedOnly) params.set('savedOnly', 'true');
   if (filters.hideRead) params.set('hideRead', 'true');
+  if (filters.view === 'topics') params.set('view', 'topics');
   return `?${params.toString()}`;
 }
 

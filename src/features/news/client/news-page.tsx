@@ -12,9 +12,10 @@ import {
   TOPIC_FILTERS,
   type HeadlineFilters,
 } from '../shared/filters.ts';
-import { formatAge } from '../shared/headlines.ts';
-import { SOURCES, sourceById } from '../shared/sources.ts';
+import { groupHeadlinesByTopic } from '../shared/group-headlines.ts';
+import { SOURCES } from '../shared/sources.ts';
 import { formatSourceProblem, formatUpdatedAt } from '../shared/status.ts';
+import { StoryItem } from './story-item.tsx';
 
 export function NewsPage() {
   const [filters, setFilters] = useState<HeadlineFilters>(() => parseFilters(window.location.search));
@@ -22,7 +23,14 @@ export function NewsPage() {
     setFilters(parseFilters(window.location.search));
   });
   const summary = useQuery(news.api.summary, {});
-  const headlines = useQuery(news.api.headlines, filters);
+  // The view is only how the page is laid out, so it is not sent to the server.
+  const headlines = useQuery(news.api.headlines, {
+    topic: filters.topic,
+    source: filters.source,
+    search: filters.search,
+    savedOnly: filters.savedOnly,
+    hideRead: filters.hideRead,
+  });
   const setSaved = useAction(news.api.setSaved);
   const setRead = useAction(news.api.setRead);
   const refreshAction = useAction(news.api.refresh);
@@ -38,6 +46,27 @@ export function NewsPage() {
     setFilters(next);
     window.history.replaceState(null, '', `${window.location.pathname}${serializeFilters(next)}`);
   };
+
+  const handleSetRead = (storyId: number, read: boolean) => {
+    void setRead.run({ storyId, read });
+  };
+
+  const handleSetSaved = (storyId: number, saved: boolean) => {
+    void setSaved.run({ storyId, saved });
+  };
+
+  const emptyMessage =
+    headlines.status === 'ready' && headlines.data.headlines.length === 0 ? (
+      searchWords(filters.search).length > 0 ? (
+        <p>No headlines found for "{filters.search}".</p>
+      ) : filters.savedOnly ? (
+        <p>No saved stories match these filters.</p>
+      ) : filters.hideRead ? (
+        <p>No unread stories match these filters.</p>
+      ) : (
+        <p>No stories match these filters.</p>
+      )
+    ) : null;
 
   return (
     <>
@@ -113,77 +142,43 @@ export function NewsPage() {
         <button type="button" aria-pressed={filters.hideRead} onClick={() => updateFilters({ ...filters, hideRead: !filters.hideRead })}>
           Hide read
         </button>
+        <button
+          type="button"
+          aria-pressed={filters.view === 'topics'}
+          onClick={() => updateFilters({ ...filters, view: filters.view === 'topics' ? 'headlines' : 'topics' })}
+        >
+          By topic
+        </button>
       </div>
       {setSaved.error && <p role="alert">{setSaved.error}</p>}
       {setRead.error && <p role="alert">{setRead.error}</p>}
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}
-      {headlines.status === 'ready' && (
-        <>
-          <h2>Headlines</h2>
-          {headlines.data.headlines.length === 0 &&
-            (searchWords(filters.search).length > 0 ? (
-              <p>No headlines found for "{filters.search}".</p>
-            ) : filters.savedOnly ? (
-              <p>No saved stories match these filters.</p>
-            ) : filters.hideRead ? (
-              <p>No unread stories match these filters.</p>
-            ) : (
-              <p>No stories match these filters.</p>
+      {headlines.status === 'ready' &&
+        (filters.view === 'topics' ? (
+          <>
+            {emptyMessage}
+            {groupHeadlinesByTopic(headlines.data.headlines).map((section) => (
+              <section key={section.topic}>
+                <h3>{section.topic}</h3>
+                <ul aria-label={section.topic} className="stories">
+                  {section.headlines.map((headline) => (
+                    <StoryItem key={headline.id} headline={headline} now={now} onSetRead={handleSetRead} onSetSaved={handleSetSaved} />
+                  ))}
+                </ul>
+              </section>
             ))}
-          <ul aria-label="Headlines" className="stories">
-            {headlines.data.headlines.map((headline) => {
-              const source = sourceById(headline.source);
-              return (
-                <li key={headline.id} className={headline.read ? 'read' : undefined}>
-                  <a
-                    href={headline.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    onClick={() => {
-                      if (!headline.read) {
-                        void setRead.run({ storyId: headline.id, read: true });
-                      }
-                    }}
-                  >
-                    {headline.title}
-                  </a>
-                  <p className="meta">
-                    <span>{source?.name ?? headline.source}</span>
-                    {source && (
-                      <span className="tag" data-topic={source.topic}>
-                        {source.topic}
-                      </span>
-                    )}
-                    <span>{formatAge(new Date(headline.publishedAt), now)}</span>
-                  </p>
-                  <div className="actions">
-                    <button
-                      type="button"
-                      aria-label={`Read ${headline.title}`}
-                      aria-pressed={headline.read}
-                      onClick={() => {
-                        void setRead.run({ storyId: headline.id, read: !headline.read });
-                      }}
-                    >
-                      {headline.read ? 'Read' : 'Mark read'}
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Save ${headline.title}`}
-                      aria-pressed={headline.saved}
-                      onClick={() => {
-                        void setSaved.run({ storyId: headline.id, saved: !headline.saved });
-                      }}
-                    >
-                      {headline.saved ? 'Saved' : 'Save'}
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
+          </>
+        ) : (
+          <>
+            <h2>Headlines</h2>
+            {emptyMessage}
+            <ul aria-label="Headlines" className="stories">
+              {headlines.data.headlines.map((headline) => (
+                <StoryItem key={headline.id} headline={headline} now={now} onSetRead={handleSetRead} onSetSaved={handleSetSaved} />
+              ))}
+            </ul>
+          </>
+        ))}
     </>
   );
 }
