@@ -15,6 +15,7 @@ import {
 import { groupHeadlinesByTopic } from '../shared/group-headlines.ts';
 import { SOURCES } from '../shared/sources.ts';
 import { formatSourceProblem, formatUpdatedAt } from '../shared/status.ts';
+import { HiddenWords } from './hidden-words.tsx';
 import { StoryItem } from './story-item.tsx';
 
 export function NewsPage() {
@@ -150,6 +151,7 @@ export function NewsPage() {
           By topic
         </button>
       </div>
+      <HiddenWords />
       {setSaved.error && <p role="alert">{setSaved.error}</p>}
       {setRead.error && <p role="alert">{setRead.error}</p>}
       {headlines.status === 'error' && <p role="alert">{headlines.message}</p>}

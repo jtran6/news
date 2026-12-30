@@ -3,6 +3,7 @@ import { defineServer, handle, UserError } from '../../../framework/server/featu
 import { news } from '../feature.ts';
 import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords, titleMatchesSearch } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
+import { normalizeHiddenWord, sortHiddenWords } from '../shared/hidden-words.ts';
 import { sortProblemsByName } from '../shared/status.ts';
 import { collect } from './collect.ts';
 
@@ -54,6 +55,13 @@ export default defineServer(news, {
       sql: `
         alter table stories add column summary text`,
     },
+    {
+      id: '006-hidden-words',
+      sql: `
+        create table hidden_words (
+          word text primary key check (length(word) <= 50)
+        )`,
+    },
   ],
   routes: [
     handle(news.api.summary, async (_input, db) => {
@@ -88,18 +96,36 @@ export default defineServer(news, {
       const ids = matchingSourceIds(filters);
       if (ids.length === 0) return { headlines: [] };
       const words = searchWords(filters.search);
+      const hiddenRows = await db.rows(z.object({ word: z.string() }), 'select word from hidden_words');
+      const hiddenWords = sortHiddenWords(hiddenRows.map(({ word }) => word));
       // With a search, the LIKE patterns only narrow the candidates to titles containing each word;
       // titleMatchesSearch then decides, from the title alone, and the newest matches are kept.
       // Without a search, the limit in the query keeps only the newest stories.
-      const firstPattern = words.length > 0 ? 2 : 3;
-      const conditions = words.map((_, index) => `lower(stories.title) like $${firstPattern + index} escape '!'`).join(' and ');
+      // Hidden words are excluded with the same LIKE patterns, in the query, so they are left
+      // out before that limit is taken. % and _ in a hidden word match only themselves.
+      const values: unknown[] = [ids];
+      let next = 1;
+      const searchConditions = words.map((word) => {
+        next += 1;
+        values.push(searchLikePattern(word));
+        return `lower(stories.title) like $${next} escape '!'`;
+      });
+      const hiddenConditions = hiddenWords.map((word) => {
+        next += 1;
+        values.push(searchLikePattern(word));
+        return `lower(stories.title) not like $${next} escape '!'`;
+      });
       let where = 'stories.source = ANY($1::text[])';
       if (filters.savedOnly) where += ' and saved_stories.story_id is not null';
       if (filters.hideRead) where += ' and read_stories.story_id is null';
-      if (conditions !== '') where += ` and ${conditions}`;
-      const values: unknown[] = [ids];
-      if (words.length === 0) values.push(HEADLINE_LIMIT);
-      values.push(...words.map(searchLikePattern));
+      if (searchConditions.length > 0) where += ` and ${searchConditions.join(' and ')}`;
+      if (hiddenConditions.length > 0) where += ` and ${hiddenConditions.join(' and ')}`;
+      let limit = '';
+      if (words.length === 0) {
+        next += 1;
+        values.push(HEADLINE_LIMIT);
+        limit = ` limit $${next}`;
+      }
       const rows = await db.rows(
         z.object({
           id: z.number().int(),
@@ -118,7 +144,7 @@ export default defineServer(news, {
            left join saved_stories on saved_stories.story_id = stories.id
            left join read_stories on read_stories.story_id = stories.id
           where ${where}
-          order by stories.published_at desc, stories.id desc${words.length === 0 ? ' limit $2' : ''}`,
+          order by stories.published_at desc, stories.id desc${limit}`,
         values,
       );
       return {
@@ -136,6 +162,21 @@ export default defineServer(news, {
           .filter(({ title }) => titleMatchesSearch(title, words))
           .slice(0, HEADLINE_LIMIT),
       };
+    }),
+    handle(news.api.hiddenWords, async (_input, db) => {
+      const rows = await db.rows(z.object({ word: z.string() }), 'select word from hidden_words');
+      return { words: sortHiddenWords(rows.map(({ word }) => word)) };
+    }),
+    handle(news.api.hideWord, async (input, db) => {
+      const word = normalizeHiddenWord(input.word);
+      if (word === '') throw new UserError('Type a word first');
+      await db.run('insert into hidden_words (word) values ($1) on conflict (word) do nothing', [word]);
+      return { word };
+    }),
+    handle(news.api.showWord, async (input, db) => {
+      const word = normalizeHiddenWord(input.word);
+      await db.run('delete from hidden_words where word = $1', [word]);
+      return { word };
     }),
     handle(news.api.setSaved, async (input, db) => {
       const [story] = await db.rows(z.object({ id: z.number().int() }), 'select id from stories where id = $1', [

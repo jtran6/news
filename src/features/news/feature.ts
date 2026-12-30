@@ -39,6 +39,18 @@ export const news = defineFeature({
         ),
       }),
     }),
+    hiddenWords: query('/api/news/hidden-words', {
+      input: z.object({}),
+      output: z.object({ words: z.array(z.string()) }),
+    }),
+    hideWord: action('/api/news/hide-word', {
+      input: z.object({ word: z.string() }),
+      output: z.object({ word: z.string() }),
+    }),
+    showWord: action('/api/news/show-word', {
+      input: z.object({ word: z.string() }),
+      output: z.object({ word: z.string() }),
+    }),
     setSaved: action('/api/news/saved', {
       input: z.object({ storyId: z.number().int(), saved: z.boolean() }),
       output: z.object({ saved: z.boolean() }),
