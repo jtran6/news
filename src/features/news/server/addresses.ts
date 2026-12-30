@@ -11,6 +11,10 @@ const ADDRESSES: Record<SourceId, () => string> = {
   vllm: () => 'https://github.com/vllm-project/vllm/releases.atom',
   'llama-cpp': () => 'https://github.com/ggml-org/llama.cpp/releases.atom',
   mlx: () => 'https://github.com/ml-explore/mlx/releases.atom',
+  kiro: () => 'https://kiro.dev/changelog/feed.rss',
+  'kiro-blog': () => 'https://kiro.dev/blog/feed.rss',
+  'aws-ml': () => 'https://aws.amazon.com/blogs/machine-learning/feed/',
+  'aws-devops': () => 'https://aws.amazon.com/blogs/devops/feed/',
   'hacker-news': () => {
     const since = Math.floor((Date.now() - 3 * DAY) / 1000);
     const filters = encodeURIComponent(`points>50,created_at_i>${since}`);

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { readSource } from '../server/collect.ts';
-import { HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
+import { AWS_WORDS, HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
 import { type SourceId, SOURCES } from '../shared/sources.ts';
 
 const now = new Date('2026-12-29T12:00:00Z');
@@ -33,6 +33,18 @@ test('papers keep new work that matches the keywords', () => {
 
 test('release titles say which tool they are for', () => {
   expect(titles(read('vllm', rss({ title: 'v1.0' }, { title: 'vLLM v2.0' })))).toEqual(['vLLM v1.0', 'vLLM v2.0']);
+});
+
+test('the Kiro changelog names Kiro, and its blog keeps its own titles', () => {
+  expect(titles(read('kiro', rss({ title: 'CLI: Themes' }, { title: 'Kiro 2.0' })))).toEqual(['Kiro CLI: Themes', 'Kiro 2.0']);
+  expect(titles(read('kiro-blog', rss({ title: 'Introducing the validation agent' })))).toEqual(['Introducing the validation agent']);
+});
+
+test('AWS blogs keep posts about AI agents', () => {
+  const text = rss({ title: 'Secure MCP integrations on AWS' }, { title: 'CloudFormation now supports stack aliases' }, { title: 'A review pipeline for AI coding agents' });
+  for (const id of ['aws-ml', 'aws-devops'] as const) expect(titles(read(id, text))).toEqual(['Secure MCP integrations on AWS', 'A review pipeline for AI coding agents']);
+  const useful = matcher(AWS_WORDS);
+  expect(useful('Disable after contact work for individual agents')).toBe(false);
 });
 
 test('stories older than 30 days are left out and future dates become now', () => {

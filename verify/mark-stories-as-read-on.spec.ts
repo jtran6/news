@@ -2,7 +2,7 @@ import { expect, test } from '../rules/scenario.ts';
 
 test('the Read button marks a story read, dims it and can be undone without changing its saved state', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -40,7 +40,7 @@ test('the Read button marks a story read, dims it and can be undone without chan
   await expect(items).toHaveCount(12);
   await expect(saveButton('OpenAI opens a new lab')).toHaveText('Saved');
   await expect(saveButton('OpenAI opens a new lab')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await page.reload();
   await expect(read).toHaveText('Read');
@@ -58,7 +58,7 @@ test('the Read button marks a story read, dims it and can be undone without chan
 
 test('clicking a headline opens it in a new tab and marks it as read', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -80,7 +80,7 @@ test('clicking a headline opens it in a new tab and marks it as read', async ({ 
   await expect(readButton('OpenAI opens a new lab')).toHaveAttribute('aria-pressed', 'true');
   await expect(items.filter({ hasText: 'OpenAI opens a new lab' })).toHaveClass(/read/);
   await expect(items).toHaveCount(12);
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await hideRead.click();
   await expect(hideRead).toHaveAttribute('aria-pressed', 'true');
@@ -95,7 +95,7 @@ test('clicking a headline opens it in a new tab and marks it as read', async ({ 
 
 test('Hide read works with the other filters, survives a reload and uses its own empty message', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -127,12 +127,12 @@ test('Hide read works with the other filters, survives a reload and uses its own
   await expect(items).toHaveCount(10);
   await expect(headlines.getByRole('link', { name: 'OpenAI opens a new lab', exact: true })).toHaveCount(0);
   await expect(headlines.getByRole('link', { name: 'vLLM v9.1.0', exact: true })).toHaveCount(0);
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await page.reload();
   await expect(hideRead).toHaveAttribute('aria-pressed', 'true');
   await expect(items).toHaveCount(10);
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await page.getByRole('button', { name: 'Tools', exact: true }).click();
   await expect(hideRead).toHaveAttribute('aria-pressed', 'true');
@@ -209,7 +209,7 @@ test('Hide read works with the other filters, survives a reload and uses its own
 
 test('read marks survive a restart and Hide read is applied before the newest 200', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -224,7 +224,7 @@ test('read marks survive a restart and Hide read is applied before the newest 20
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('13 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
   await expect(items).toHaveCount(13);
   await expect(readButton('OpenAI opens a new lab')).toHaveAttribute('aria-pressed', 'true');
   await expect(readButton('OpenAI opens a new lab')).toHaveText('Read');
@@ -237,7 +237,7 @@ test('read marks survive a restart and Hide read is applied before the newest 20
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('214 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('214 stories from 16 sources')).toBeVisible();
   await expect(items).toHaveCount(200);
   await expect(items.nth(0)).toContainText('vLLM Filler story number 201');
   await expect(items.nth(199)).toContainText('vLLM Filler story number 2');
@@ -245,7 +245,7 @@ test('read marks survive a restart and Hide read is applied before the newest 20
   await readButton('vLLM Filler story number 201').click();
   await expect(readButton('vLLM Filler story number 201')).toHaveAttribute('aria-pressed', 'true');
   await expect(items.filter({ hasText: 'vLLM Filler story number 201' })).toHaveClass(/read/);
-  await expect(page.getByText('214 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('214 stories from 16 sources')).toBeVisible();
 
   await hideRead.click();
   await expect(hideRead).toHaveAttribute('aria-pressed', 'true');
@@ -253,7 +253,7 @@ test('read marks survive a restart and Hide read is applied before the newest 20
   await expect(items.nth(0)).toContainText('vLLM Filler story number 200');
   await expect(items.nth(199)).toContainText('vLLM Filler story number 1');
   await expect(headlines.getByRole('link', { name: 'vLLM Filler story number 201', exact: true })).toHaveCount(0);
-  await expect(page.getByText('214 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('214 stories from 16 sources')).toBeVisible();
 
   await search.fill('OpenAI opens');
   await expect(hideRead).toHaveAttribute('aria-pressed', 'true');

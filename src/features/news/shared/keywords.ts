@@ -1,4 +1,4 @@
-// Hacker News covers everything and arXiv lists hundreds of papers a day, so only titles with one of these are kept.
+// Hacker News and the AWS blogs cover everything and arXiv lists hundreds of papers a day, so only titles with one of these are kept.
 // Upper case matters only for words written entirely in capitals. A trailing * matches any ending.
 
 export const HACKER_NEWS_WORDS = [
@@ -11,6 +11,11 @@ export const PAPER_WORDS = [
   'agent*', 'agentic', 'tool use', 'tool call*', 'function call*', 'MCP', 'code generation', 'coding', 'software engineering', 'program repair',
   'RAG', 'retrieval-augmented', 'inference', 'serving', 'speculative decoding', 'KV cache', 'KV-cache', 'quantiz*', 'long context',
   'long-context', 'mixture-of-experts', 'LoRA', 'fine-tun*', 'distillation', 'prompt injection', 'structured output*', 'context engineering',
+];
+
+export const AWS_WORDS = [
+  'Kiro', 'Amazon Q', 'AI agent*', 'coding agent*', 'DevOps Agent*', 'agentic', 'AgentCore', 'Bedrock', 'MCP', 'Strands', 'LLM*', 'AI-driven',
+  'generative AI', 'Claude',
 ];
 
 function pattern(word: string): RegExp {

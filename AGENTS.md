@@ -48,6 +48,7 @@ Follow `src/features/news` when adding anything.
   (Google Research), `Why evals are hard` (Latent Space), `MLX v0.99.0`, `Open datasets for robots` (Hugging Face, 12 hours old).
 - Each sample links to `https://example.com/` plus its title in the feed, such as `https://example.com/openai-opens-a-new-lab`.
   Check a link's `href`; clicking it fails without internet.
+- The Kiro and AWS sources (`kiro`, `kiro-blog`, `aws-ml`, `aws-devops`) start without stories, so the page says `12 stories from 16 sources`.
 - Change the samples with the `feeds` fixture: `feeds.publish('openai', { title, hoursAgo })`, `feeds.move('openai', title, url)`,
   `feeds.fail('openai')` and `feeds.recover('openai')`, using source ids. The app sees the change when it next collects, for example after `app.restart()`.
 - Pass values to SQL as `$1`, `$2`, never inside the string.

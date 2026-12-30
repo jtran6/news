@@ -2,7 +2,7 @@ import { expect, test } from '../rules/scenario.ts';
 
 test('Updated and Refresh sit between the count and the filters, and Refresh picks up new stories without a reload', async ({ page, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
   await expect(page.getByText('Updated just now')).toBeVisible();
 
   const refresh = page.getByRole('button', { name: 'Refresh' });
@@ -10,7 +10,7 @@ test('Updated and Refresh sit between the count and the filters, and Refresh pic
   await expect(refresh).toHaveText(/^Refresh$/);
   await expect(page.getByRole('list', { name: 'Source problems', exact: true })).toHaveCount(0);
 
-  const countBox = await page.getByText('12 stories from 12 sources').boundingBox();
+  const countBox = await page.getByText('12 stories from 16 sources').boundingBox();
   const updatedBox = await page.getByText('Updated just now').boundingBox();
   const refreshBox = await refresh.boundingBox();
   const filterBox = await page.getByRole('button', { name: 'All', exact: true }).boundingBox();
@@ -45,7 +45,7 @@ test('Updated and Refresh sit between the count and the filters, and Refresh pic
   await expect(refresh).toBeEnabled();
   await expect(refresh).toHaveText(/^Refresh$/);
 
-  await expect(page.getByText('13 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
   await expect(page.getByRole('link', { name: 'A second story', exact: true })).toBeVisible();
   await expect(page.getByText('Updated just now')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Source problems', exact: true })).toHaveCount(0);
@@ -53,7 +53,7 @@ test('Updated and Refresh sit between the count and the filters, and Refresh pic
 
 test('Refresh keeps the topic, source, search, Saved only and Hide read, and keeps saved and read marks', async ({ page, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -86,7 +86,7 @@ test('Refresh keeps the topic, source, search, Saved only and Hide read, and kee
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('button', { name: 'Refresh' })).toHaveText(/^Refresh$/);
 
-  await expect(page.getByText('13 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Labs', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(source.locator('option:checked')).toHaveText('OpenAI');
   await expect(search).toHaveValue('OpenAI');
@@ -111,7 +111,7 @@ test('Refresh keeps the topic, source, search, Saved only and Hide read, and kee
 
 test('a refresh shows failed sources sorted, keeps their stories and updates the others, and recovery clears the warning', async ({ page, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Source problems', exact: true })).toHaveCount(0);
 
   feeds.fail('openai');
@@ -120,7 +120,7 @@ test('a refresh shows failed sources sorted, keeps their stories and updates the
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('button', { name: 'Refresh' })).toHaveText(/^Refresh$/);
 
-  await expect(page.getByText('13 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
   await expect(page.getByRole('link', { name: 'vLLM v9.2.0', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'OpenAI opens a new lab', exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'MLX v0.99.0', exact: true })).toBeVisible();
@@ -128,7 +128,7 @@ test('a refresh shows failed sources sorted, keeps their stories and updates the
 
   const problems = page.getByRole('list', { name: 'Source problems', exact: true });
   await expect(problems).toBeVisible();
-  const countBox = await page.getByText('13 stories from 12 sources').boundingBox();
+  const countBox = await page.getByText('13 stories from 16 sources').boundingBox();
   const problemsBox = await problems.boundingBox();
   const filterBox = await page.getByRole('button', { name: 'All', exact: true }).boundingBox();
   if (countBox === null || problemsBox === null || filterBox === null) {
@@ -153,19 +153,19 @@ test('a refresh shows failed sources sorted, keeps their stories and updates the
   await page.getByRole('button', { name: 'Refresh' }).click();
   await expect(page.getByRole('button', { name: 'Refresh' })).toHaveText(/^Refresh$/);
   await expect(problems).toHaveCount(0);
-  await expect(page.getByText('13 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('13 stories from 16 sources')).toBeVisible();
   await expect(page.getByText('Updated just now')).toBeVisible();
 });
 
 test('a source that fails on a restart shows a warning, and recovering it on the next restart clears it', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   feeds.fail('openai');
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
   await expect(page.getByText('Updated just now')).toBeVisible();
   await expect(page.getByRole('link', { name: 'OpenAI opens a new lab', exact: true })).toBeVisible();
 
@@ -177,6 +177,6 @@ test('a source that fails on a restart shows a warning, and recovering it on the
   feeds.recover('openai');
   await app.restart();
   await page.reload();
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
   await expect(problems).toHaveCount(0);
 });

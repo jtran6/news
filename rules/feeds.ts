@@ -27,6 +27,10 @@ const START: Record<string, Sample[]> = {
   'latent-space': [story('Why evals are hard', 10)],
   mlx: [story('v0.99.0', 11)],
   'hugging-face': [story('Open datasets for robots', 12)],
+  kiro: [],
+  'kiro-blog': [],
+  'aws-ml': [],
+  'aws-devops': [],
 };
 
 const escape = (text: string) => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');

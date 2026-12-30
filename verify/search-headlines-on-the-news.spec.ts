@@ -12,12 +12,12 @@ function changedParam(before: string, after: string): string {
 
 test('search matches part of a word, ignores case and needs every word in any order', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const search = page.getByLabel('Search', { exact: true });
   await expect(search).toBeVisible();
   await expect(page.getByRole('list', { name: 'Headlines', exact: true })).toBeVisible();
-  const countBox = await page.getByText('12 stories from 12 sources').boundingBox();
+  const countBox = await page.getByText('12 stories from 16 sources').boundingBox();
   const searchBox = await search.boundingBox();
   const listBox = await page.getByRole('list', { name: 'Headlines', exact: true }).boundingBox();
   if (countBox === null || searchBox === null || listBox === null) {
@@ -32,7 +32,7 @@ test('search matches part of a word, ignores case and needs every word in any or
   await search.pressSequentially('infer');
   await expect(items).toHaveCount(1);
   await expect(items.nth(0)).toContainText('Faster inference with smaller caches');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await search.fill('INFER');
   await expect(items).toHaveCount(1);
@@ -45,7 +45,7 @@ test('search matches part of a word, ignores case and needs every word in any or
   await search.fill('infer prompt');
   await expect(items).toHaveCount(0);
   await expect(page.getByText('No headlines found for "infer prompt".')).toBeVisible();
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await search.fill('   ');
   await expect(items).toHaveCount(12);
@@ -61,7 +61,7 @@ test('search matches part of a word, ignores case and needs every word in any or
 
 test('search works with topic and source filters, keeps the text and survives a reload', async ({ page }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   const search = page.getByLabel('Search', { exact: true });
   const source = page.getByLabel('Source', { exact: true });
@@ -73,7 +73,7 @@ test('search works with topic and source filters, keeps the text and survives a 
   await expect(items.filter({ hasText: 'OpenAI opens a new lab' })).toHaveCount(1);
   await expect(items.filter({ hasText: 'Open datasets for robots' })).toHaveCount(1);
   await expect.poll(() => new URL(page.url()).search).not.toBe('');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   await page.getByRole('button', { name: 'Labs', exact: true }).click();
   await expect(search).toHaveValue('open');
@@ -101,12 +101,12 @@ test('search works with topic and source filters, keeps the text and survives a 
   await expect(search).toHaveValue('open');
   await expect(page.getByRole('button', { name: 'All', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(items).toHaveCount(2);
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 });
 
 test('search treats % and _ literally, and empty search keeps the old no-match message', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   feeds.publish('openai', { title: '100% accurate forecast' });
   feeds.publish('openai', { title: '1000 accurate forecast' });
@@ -115,7 +115,7 @@ test('search treats % and _ literally, and empty search keeps the old no-match m
   await app.restart();
   await page.goto('/news');
 
-  await expect(page.getByText('16 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('16 stories from 16 sources')).toBeVisible();
   const search = page.getByLabel('Search', { exact: true });
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
@@ -135,7 +135,7 @@ test('search treats % and _ literally, and empty search keeps the old no-match m
   await search.fill('zzzz');
   await expect(items).toHaveCount(0);
   await expect(page.getByText('No headlines found for "zzzz".')).toBeVisible();
-  await expect(page.getByText('16 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('16 stories from 16 sources')).toBeVisible();
 
   await search.fill('   ');
   await expect(items).toHaveCount(16);
@@ -169,13 +169,13 @@ test('search treats % and _ literally, and empty search keeps the old no-match m
   await page.goto(mismatched.toString());
 
   await expect(page.getByText('No stories match these filters.')).toBeVisible();
-  await expect(page.getByText('16 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('16 stories from 16 sources')).toBeVisible();
   await expect(items).toHaveCount(0);
 });
 
 test('search runs on the server over every story, then takes the newest 200 matches', async ({ page, app, feeds }) => {
   await page.goto('/news');
-  await expect(page.getByText('12 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('12 stories from 16 sources')).toBeVisible();
 
   for (let i = 1; i <= 201; i++) {
     feeds.publish('openai', { title: `Searchable story number ${i}` });
@@ -186,7 +186,7 @@ test('search runs on the server over every story, then takes the newest 200 matc
   await app.restart();
   await page.reload();
 
-  await expect(page.getByText('414 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('414 stories from 16 sources')).toBeVisible();
   const headlines = page.getByRole('list', { name: 'Headlines', exact: true });
   const items = headlines.getByRole('listitem');
   await expect(items).toHaveCount(200);
@@ -197,5 +197,5 @@ test('search runs on the server over every story, then takes the newest 200 matc
   await expect(items.nth(0)).toContainText('Searchable story number 201');
   await expect(items.nth(199)).toContainText('Searchable story number 2');
   await expect(headlines.getByRole('link', { name: 'Searchable story number 1', exact: true })).toHaveCount(0);
-  await expect(page.getByText('414 stories from 12 sources')).toBeVisible();
+  await expect(page.getByText('414 stories from 16 sources')).toBeVisible();
 });

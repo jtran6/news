@@ -1,14 +1,18 @@
 import { z } from 'zod';
 import type { Db } from '../../../framework/server/db.ts';
 import { cleanTitle, type Entry, FeedError, fetchText, parseFeed, webLink } from '../../../framework/server/feeds.ts';
-import { HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
+import { AWS_WORDS, HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
 import { type Source, type SourceId, SOURCES } from '../shared/sources.ts';
 import { addressOf } from './addresses.ts';
 
 const MAX_AGE = 30 * 86_400_000;
 /** These publish several builds a day, so only the newest is worth showing. */
 const NEWEST_ONLY: ReadonlySet<SourceId> = new Set<SourceId>(['llama-cpp']);
+/** Their titles are often only a version number or the part that changed. */
+const NAME_FIRST: ReadonlySet<SourceId> = new Set<SourceId>(['vllm', 'llama-cpp', 'mlx', 'kiro']);
+const AWS: ReadonlySet<SourceId> = new Set<SourceId>(['aws-ml', 'aws-devops']);
 const aboutAi = matcher(HACKER_NEWS_WORDS);
+const aboutAgents = matcher(AWS_WORDS);
 const usefulPaper = matcher(PAPER_WORDS);
 
 const hackerNews = z.object({
@@ -40,13 +44,13 @@ type Found = { title: string; url: string; publishedAt: Date };
 export function readSource(source: Source, text: string, now: Date): Found[] {
   let entries = source.id === 'hacker-news' ? parseHackerNews(text) : parseFeed(text);
   if (source.id === 'hacker-news') entries = entries.filter(({ title }) => aboutAi(title));
+  if (AWS.has(source.id)) entries = entries.filter(({ title }) => aboutAgents(title));
   // arXiv lists new versions of old papers again; those aren't news.
   if (source.topic === 'Papers') entries = entries.filter(({ title, announceType }) => !announceType?.startsWith('replace') && usefulPaper(title));
   const seen = new Set<string>();
   const found = entries
     .map(({ title, url, publishedAt }) => ({
-      // Release titles are often only a version number.
-      title: source.topic === 'Tools' && !title.toLowerCase().startsWith(source.name.toLowerCase()) ? `${source.name} ${title}` : title,
+      title: NAME_FIRST.has(source.id) && !title.toLowerCase().startsWith(source.name.toLowerCase()) ? `${source.name} ${title}` : title,
       url,
       publishedAt: publishedAt === null || publishedAt > now ? now : publishedAt,
     }))
