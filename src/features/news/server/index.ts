@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineServer, handle, UserError } from '../../../framework/server/feature.ts';
 import { news } from '../feature.ts';
-import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords } from '../shared/filters.ts';
+import { matchingSourceIds, normalizeFilters, searchLikePattern, searchWords, titleMatchesSearch } from '../shared/filters.ts';
 import { HEADLINE_LIMIT } from '../shared/headlines.ts';
 import { sortProblemsByName } from '../shared/status.ts';
 import { collect } from './collect.ts';
@@ -49,6 +49,11 @@ export default defineServer(news, {
           read_at timestamptz not null default now()
         )`,
     },
+    {
+      id: '005-story-summaries',
+      sql: `
+        alter table stories add column summary text`,
+    },
   ],
   routes: [
     handle(news.api.summary, async (_input, db) => {
@@ -83,11 +88,18 @@ export default defineServer(news, {
       const ids = matchingSourceIds(filters);
       if (ids.length === 0) return { headlines: [] };
       const words = searchWords(filters.search);
-      const conditions = words.map((_, index) => `lower(stories.title) like $${index + 3} escape '!'`).join(' and ');
+      // With a search, the LIKE patterns only narrow the candidates to titles containing each word;
+      // titleMatchesSearch then decides, from the title alone, and the newest matches are kept.
+      // Without a search, the limit in the query keeps only the newest stories.
+      const firstPattern = words.length > 0 ? 2 : 3;
+      const conditions = words.map((_, index) => `lower(stories.title) like $${firstPattern + index} escape '!'`).join(' and ');
       let where = 'stories.source = ANY($1::text[])';
       if (filters.savedOnly) where += ' and saved_stories.story_id is not null';
       if (filters.hideRead) where += ' and read_stories.story_id is null';
       if (conditions !== '') where += ` and ${conditions}`;
+      const values: unknown[] = [ids];
+      if (words.length === 0) values.push(HEADLINE_LIMIT);
+      values.push(...words.map(searchLikePattern));
       const rows = await db.rows(
         z.object({
           id: z.number().int(),
@@ -95,29 +107,34 @@ export default defineServer(news, {
           title: z.string(),
           url: z.string(),
           published_at: z.date(),
+          summary: z.string().nullable(),
           saved: z.boolean(),
           read: z.boolean(),
         }),
-        `select stories.id, stories.source, stories.title, stories.url, stories.published_at,
+        `select stories.id, stories.source, stories.title, stories.url, stories.published_at, stories.summary,
                 saved_stories.story_id is not null as saved,
                 read_stories.story_id is not null as "read"
            from stories
            left join saved_stories on saved_stories.story_id = stories.id
            left join read_stories on read_stories.story_id = stories.id
           where ${where}
-          order by stories.published_at desc, stories.id desc limit $2`,
-        [ids, HEADLINE_LIMIT, ...words.map(searchLikePattern)],
+          order by stories.published_at desc, stories.id desc${words.length === 0 ? ' limit $2' : ''}`,
+        values,
       );
       return {
-        headlines: rows.map(({ id, source, title, url, published_at, saved, read }) => ({
-          id,
-          source,
-          title,
-          url,
-          publishedAt: published_at.toISOString(),
-          saved,
-          read,
-        })),
+        headlines: rows
+          .map(({ id, source, title, url, published_at, summary, saved, read }) => ({
+            id,
+            source,
+            title,
+            url,
+            publishedAt: published_at.toISOString(),
+            summary,
+            saved,
+            read,
+          }))
+          .filter(({ title }) => titleMatchesSearch(title, words))
+          .slice(0, HEADLINE_LIMIT),
       };
     }),
     handle(news.api.setSaved, async (input, db) => {

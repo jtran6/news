@@ -20,7 +20,7 @@ test('Hacker News keeps AI stories, and links a question to its discussion', () 
   const hit = (objectID: string, title: string, url?: string) => ({ objectID, title, url, created_at: '2026-12-29T10:00:00Z' });
   const text = JSON.stringify({ hits: [hit('1', 'Ask HN: Which LLM do you use?'), hit('2', 'Roller coaster rules', 'https://a.example/')] });
   expect(read('hacker-news', text)).toEqual([
-    { title: 'Ask HN: Which LLM do you use?', url: 'https://news.ycombinator.com/item?id=1', publishedAt: new Date('2026-12-29T10:00:00Z') },
+    { title: 'Ask HN: Which LLM do you use?', url: 'https://news.ycombinator.com/item?id=1', publishedAt: new Date('2026-12-29T10:00:00Z'), summary: null },
   ]);
   expect(() => read('hacker-news', '{"hits":[{}]}')).toThrow('not a feed');
   expect(() => read('hacker-news', '<html>')).toThrow('not a feed');
@@ -78,6 +78,14 @@ test('keywords match whole words', () => {
 test('a story listed twice is kept once', () => {
   const story = { title: 'Same', date: '2026-12-29T10:00:00Z' };
   expect(read('latent-space', rss(story, story, { title: 'Same', date: '2026-12-28T10:00:00Z' }))).toHaveLength(2);
+});
+
+test('a description becomes a short summary, and no description gives none', () => {
+  const text = `<rss><channel><item><title>With a description</title><link>https://a.example/1</link><pubDate>2026-12-29T10:00:00Z</pubDate><description>First sentence. Second sentence. Third sentence.</description></item><item><title>Without a description</title><link>https://a.example/2</link><pubDate>2026-12-29T10:00:00Z</pubDate></item></channel></rss>`;
+  expect(read('openai', text).map(({ title, summary }) => [title, summary])).toEqual([
+    ['With a description', 'First sentence. Second sentence.'],
+    ['Without a description', null],
+  ]);
 });
 
 test('only the newest llama.cpp build is kept', () => {

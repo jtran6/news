@@ -70,6 +70,9 @@ li { display: flex; gap: 1rem; justify-content: space-between; align-items: cent
 li span { overflow-wrap: anywhere; }
 
 .stories li { flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.9rem 0; }
+/* The summary takes its own row under the meta line, after the actions on the first row. */
+.stories li > p.quiet { flex-basis: 100%; order: 3; margin: 0; }
+.stories li > .actions { order: 2; }
 .stories a { flex: 1 1 18rem; color: var(--text); font-size: 1.0625rem; font-weight: 550; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
 .stories a:hover { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
 .stories .read a { color: var(--quiet); font-weight: 400; }

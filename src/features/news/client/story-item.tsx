@@ -7,6 +7,7 @@ export type StoryItemData = {
   title: string;
   url: string;
   publishedAt: string;
+  summary: string | null;
   saved: boolean;
   read: boolean;
 };
@@ -46,6 +47,7 @@ export function StoryItem({
         )}
         <span>{formatAge(new Date(headline.publishedAt), now)}</span>
       </p>
+      {headline.summary !== null && <p className="quiet">{headline.summary}</p>}
       <div className="actions">
         <button
           type="button"

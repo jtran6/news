@@ -32,6 +32,7 @@ export const news = defineFeature({
             title: z.string(),
             url: z.string(),
             publishedAt: z.string(),
+            summary: z.string().nullable(),
             saved: z.boolean(),
             read: z.boolean(),
           }),

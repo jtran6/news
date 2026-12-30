@@ -10,6 +10,7 @@ import {
   searchWords,
   serializeFilters,
   sourcesForTopic,
+  titleMatchesSearch,
 } from '../shared/filters.ts';
 
 test('missing filters count as All and All sources', () => {
@@ -383,4 +384,30 @@ test('search LIKE patterns match anywhere, case-insensitively, with % _ and ! li
   expect(searchLikePattern('100%')).toBe('%100!%%');
   expect(searchLikePattern('under_score')).toBe('%under!_score%');
   expect(searchLikePattern('a!b')).toBe('%a!!b%');
+});
+
+test('a search word matches a whole word, a camelCase part, or the start of a longer word', () => {
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['infer'])).toBe(true);
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['INFER'])).toBe(true);
+  expect(titleMatchesSearch('OpenAI opens a new lab', ['open'])).toBe(true);
+  expect(titleMatchesSearch('Open datasets for robots', ['open'])).toBe(true);
+  expect(titleMatchesSearch('OpenAI opens a new lab', ['lab'])).toBe(true);
+  expect(titleMatchesSearch('llama.cpp b9000', ['llama'])).toBe(true);
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['caches', 'smaller'])).toBe(true);
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['infer', 'prompt'])).toBe(false);
+  expect(titleMatchesSearch('Notes on prompt caching', [])).toBe(true);
+});
+
+test('a search word only one or two letters short of a longer word does not match it', () => {
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['small'])).toBe(false);
+  expect(titleMatchesSearch('Small models are great', ['small'])).toBe(true);
+  expect(titleMatchesSearch('Faster inference with smaller caches', ['small', 'lab'])).toBe(false);
+});
+
+test('search words with punctuation match literally, anywhere', () => {
+  expect(titleMatchesSearch('100% accurate forecast', ['%'])).toBe(true);
+  expect(titleMatchesSearch('1000 accurate forecast', ['%'])).toBe(false);
+  expect(titleMatchesSearch('under_score release', ['_'])).toBe(true);
+  expect(titleMatchesSearch('underXscore release', ['_'])).toBe(false);
+  expect(titleMatchesSearch('100% accurate forecast', ['100%', 'accurate'])).toBe(true);
 });

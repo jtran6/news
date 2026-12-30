@@ -3,6 +3,7 @@ import type { Db } from '../../../framework/server/db.ts';
 import { cleanTitle, type Entry, FeedError, fetchText, parseFeed, webLink } from '../../../framework/server/feeds.ts';
 import { AWS_WORDS, HACKER_NEWS_WORDS, matcher, PAPER_WORDS } from '../shared/keywords.ts';
 import { type Source, type SourceId, SOURCES } from '../shared/sources.ts';
+import { makeSummary } from '../shared/summary.ts';
 import { addressOf } from './addresses.ts';
 
 const MAX_AGE = 30 * 86_400_000;
@@ -40,7 +41,7 @@ function parseHackerNews(text: string): Entry[] {
   });
 }
 
-type Found = { title: string; url: string; publishedAt: Date };
+type Found = { title: string; url: string; publishedAt: Date; summary: string | null };
 
 /** What to keep from one source, ready to store. */
 export function readSource(source: Source, text: string, now: Date): Found[] {
@@ -52,10 +53,11 @@ export function readSource(source: Source, text: string, now: Date): Found[] {
   if (source.topic === 'Papers') entries = entries.filter(({ title, announceType }) => !announceType?.startsWith('replace') && usefulPaper(title));
   const seen = new Set<string>();
   const found = entries
-    .map(({ title, url, publishedAt }) => ({
+    .map(({ title, url, publishedAt, description }) => ({
       title: NAME_FIRST.has(source.id) && !title.toLowerCase().startsWith(source.name.toLowerCase()) ? `${source.name} ${title}` : title,
       url,
       publishedAt: publishedAt === null || publishedAt > now ? now : publishedAt,
+      summary: makeSummary(description),
     }))
     .filter(({ publishedAt }) => now.getTime() - publishedAt.getTime() <= MAX_AGE)
     .filter(({ title, publishedAt }) => {
@@ -67,16 +69,27 @@ export function readSource(source: Source, text: string, now: Date): Found[] {
 }
 
 async function store(source: Source, found: Found[], db: Db): Promise<void> {
-  const values = [source.id, found.map(({ title }) => title), found.map(({ url }) => url), found.map(({ publishedAt }) => publishedAt.toISOString())];
-  const list = 'unnest($2::text[], $3::text[], $4::timestamptz[]) as found (title, url, published_at)';
   // The same title and time at a new address is a story that moved, so follow it. A title alone can be used again.
-  await db.run(
-    `update stories set url = found.url from ${list}
-     where stories.source = $1 and stories.title = found.title and stories.published_at = found.published_at
-       and not exists (select from stories as other where other.url = found.url)`,
-    values,
-  );
-  await db.run(`insert into stories (source, title, url, published_at) select $1, found.* from ${list} on conflict (url) do nothing`, values);
+  for (const { title, url, publishedAt } of found) {
+    await db.run(
+      `update stories set url = $2
+       where source = $1 and title = $3 and published_at = $4
+         and not exists (select from stories as other where other.url = $2)`,
+      [source.id, url, title, publishedAt.toISOString()],
+    );
+  }
+  for (const { title, url, publishedAt, summary } of found) {
+    await db.run(
+      `insert into stories (source, title, url, published_at, summary) values ($1, $2, $3, $4, $5) on conflict (url) do nothing`,
+      [source.id, title, url, publishedAt.toISOString(), summary],
+    );
+  }
+  // A story already stored without a summary gains one when its feed now has a description, but a stored summary is kept.
+  for (const { url, summary } of found) {
+    if (summary !== null) {
+      await db.run(`update stories set summary = $2 where url = $1 and summary is null`, [url, summary]);
+    }
+  }
   if (NEWEST_ONLY.has(source.id) && found.length > 0) {
     // A saved story is never deleted, even when a newer build arrives.
     await db.run(

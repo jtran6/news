@@ -27,6 +27,52 @@ export function searchLikePattern(word: string): string {
   return `%${word.toLowerCase().replace(/([!%_])/g, '!$1')}%`;
 }
 
+function isAlphanumeric(char: string | undefined): boolean {
+  return char !== undefined && /[A-Za-z0-9]/.test(char);
+}
+
+function isUppercase(char: string | undefined): boolean {
+  return char !== undefined && char >= 'A' && char <= 'Z';
+}
+
+function isLowercase(char: string | undefined): boolean {
+  return char !== undefined && char >= 'a' && char <= 'z';
+}
+
+/** Whether `index` is the start of a word: at the beginning, after punctuation, or at a camelCase boundary. */
+function startsWord(title: string, index: number): boolean {
+  if (index === 0) return true;
+  return !isAlphanumeric(title[index - 1]) || (isLowercase(title[index - 1]) && isUppercase(title[index]));
+}
+
+/**
+ * Whether the word ending at `end` is a whole word, a camelCase part, or the start of a longer word
+ * with at least three more letters, so `infer` finds `inference` but `small` does not find `smaller`.
+ */
+function endsWord(title: string, end: number): boolean {
+  if (end === title.length || !isAlphanumeric(title[end]) || isUppercase(title[end])) return true;
+  return isAlphanumeric(title[end]) && isAlphanumeric(title[end + 1]) && isAlphanumeric(title[end + 2]);
+}
+
+function matchesWord(title: string, word: string): boolean {
+  if (word === '') return true;
+  const lowerTitle = title.toLowerCase();
+  const lowerWord = word.toLowerCase();
+  // A word containing punctuation, such as `%` or `100%`, matches only itself, anywhere.
+  if (/[^A-Za-z0-9]/.test(word)) return lowerTitle.includes(lowerWord);
+  let index = lowerTitle.indexOf(lowerWord);
+  while (index !== -1) {
+    if (startsWord(title, index) && endsWord(title, index + word.length)) return true;
+    index = lowerTitle.indexOf(lowerWord, index + 1);
+  }
+  return false;
+}
+
+/** Whether every search word matches the title. Only the title is looked at, never a summary. */
+export function titleMatchesSearch(title: string, words: string[]): boolean {
+  return words.every((word) => matchesWord(title, word));
+}
+
 export const TOPIC_FILTERS: readonly TopicFilter[] = ['All', ...TOPICS];
 
 function findTopicFilter(value: string): TopicFilter | undefined {
