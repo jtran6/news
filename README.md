@@ -62,4 +62,6 @@ jarvis, a name some files still use). [AGENTS.md](AGENTS.md) has the instruction
 The app is React, Node.js, PostgreSQL and strict TypeScript. `src/framework` is shared machinery, `src/features/news` is the
 news page, and `verify` has the browser tests.
 
-Headlines belong to their publishers. The app stores only titles, links and dates.
+## License
+
+The code is under the [MIT License](LICENSE). Headlines belong to their publishers; the app stores only titles, links and dates.
