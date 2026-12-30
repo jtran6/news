@@ -69,9 +69,11 @@ li { display: flex; gap: 1rem; justify-content: space-between; align-items: cent
 li span { overflow-wrap: anywhere; }
 
 .stories li { flex-wrap: wrap; gap: 0.25rem 1rem; padding: 0.9rem 0; }
-.stories a { flex: 1 1 24rem; color: var(--text); font-size: 1.0625rem; font-weight: 550; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
+.stories a { flex: 1 1 18rem; color: var(--text); font-size: 1.0625rem; font-weight: 550; line-height: 1.4; text-decoration: none; overflow-wrap: anywhere; }
 .stories a:hover { color: var(--cyan); text-decoration: underline; text-underline-offset: 0.2em; }
 .stories .read a { color: var(--quiet); font-weight: 400; }
+.stories .actions { display: flex; gap: 0.5rem; margin-left: auto; }
+.stories .actions button { min-height: 0; padding: 0.35rem 0.6rem; font-size: 0.8125rem; }
 .meta { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: center; margin: 0; font: 0.8125rem var(--mono); color: var(--quiet); }
 
 .tag { color: var(--cyan); font: 0.8125rem var(--mono); }

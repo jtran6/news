@@ -130,26 +130,28 @@ export function NewsPage() {
                     )}
                     <span>{formatAge(new Date(headline.publishedAt), now)}</span>
                   </p>
-                  <button
-                    type="button"
-                    aria-label={`Read ${headline.title}`}
-                    aria-pressed={headline.read}
-                    onClick={() => {
-                      void setRead.run({ storyId: headline.id, read: !headline.read });
-                    }}
-                  >
-                    {headline.read ? 'Read' : 'Mark read'}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label={`Save ${headline.title}`}
-                    aria-pressed={headline.saved}
-                    onClick={() => {
-                      void setSaved.run({ storyId: headline.id, saved: !headline.saved });
-                    }}
-                  >
-                    {headline.saved ? 'Saved' : 'Save'}
-                  </button>
+                  <div className="actions">
+                    <button
+                      type="button"
+                      aria-label={`Read ${headline.title}`}
+                      aria-pressed={headline.read}
+                      onClick={() => {
+                        void setRead.run({ storyId: headline.id, read: !headline.read });
+                      }}
+                    >
+                      {headline.read ? 'Read' : 'Mark read'}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Save ${headline.title}`}
+                      aria-pressed={headline.saved}
+                      onClick={() => {
+                        void setSaved.run({ storyId: headline.id, saved: !headline.saved });
+                      }}
+                    >
+                      {headline.saved ? 'Saved' : 'Save'}
+                    </button>
+                  </div>
                 </li>
               );
             })}
