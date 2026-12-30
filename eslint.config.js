@@ -30,7 +30,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**/client/**/*.{ts,tsx}'],
-    rules: { 'no-restricted-globals': ban(['process', 'Buffer', '__dirname'], inBrowser) },
+    rules: { 'jarvis/label-beside-select': 'error', 'no-restricted-globals': ban(['process', 'Buffer', '__dirname'], inBrowser) },
   },
   {
     files: ['src/**/server/**/*.{ts,tsx}'],

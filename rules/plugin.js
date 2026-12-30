@@ -110,8 +110,27 @@ const noHiddenImports = {
   },
 };
 
+/** A label's text is the control's name, so a label around a dropdown would make every option part of that name. */
+const labelBesideSelect = {
+  create(context) {
+    const report = once(
+      context,
+      `A label can't hold a dropdown, because every option becomes part of the label's text.${FIX}put them side by side: <div className="field"><label htmlFor="size">Size</label><select id="size">…</select></div>`,
+    );
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.name !== 'select') return;
+        for (let outer = node.parent.parent; outer; outer = outer.parent) {
+          if (outer.type === 'JSXElement' && outer.openingElement.name.name === 'label') report(outer.openingElement);
+        }
+      },
+    };
+  },
+};
+
 export default {
   rules: {
+    'label-beside-select': labelBesideSelect,
     'no-effect': noEffect,
     'no-raw-timers': timers,
     'no-suppressions': noSuppressions,
