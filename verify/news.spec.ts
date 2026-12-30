@@ -49,3 +49,14 @@ test('only the newest llama.cpp build is listed, and other tools keep their rele
   await expect(page.getByRole('link', { name: /^vLLM/ })).toHaveCount(2);
   await expect(page.getByRole('link', { name: /^llama\.cpp/ })).toHaveText(['llama.cpp b9002']);
 });
+
+test('a llama.cpp build that was read still makes way for a newer one', async ({ page, app, feeds }) => {
+  await page.goto('/news');
+  const read = page.getByRole('button', { name: 'Read llama.cpp b9000', exact: true });
+  await read.click();
+  await expect(read).toHaveAttribute('aria-pressed', 'true');
+  feeds.publish('llama-cpp', { title: 'b9001' });
+  await app.restart();
+  await page.reload();
+  await expect(page.getByRole('link', { name: /^llama\.cpp/ })).toHaveText(['llama.cpp b9001']);
+});
